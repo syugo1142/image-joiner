@@ -1,4 +1,4 @@
-// 「自由に置く」ときの配置の計算（src/freeLayout.ts）のテスト。npm test で動かす
+// 配置で「自由に置く」を選んだときの計算（src/freeLayout.ts）のテスト。npm test で動かす
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { appendBox, boxesFromLayout, calculateFreeLayout, resizeFreeBox, type FreeBox } from '../src/freeLayout.ts';

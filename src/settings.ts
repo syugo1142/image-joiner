@@ -12,12 +12,12 @@ export type Settings = {
   sizeMode: SizeMode;
   outputSizeMode: OutputSizeMode; // 結合後のサイズを、幅・高さ・長辺のどれで指定するか（auto は指定しない）
   outputSize: number; // 結合後のサイズを指定するときの大きさ（px）
-  gap: number; // 画像と画像の間のすき間（px）
-  background: string; // 背景の色（#rrggbb）。すき間や、大きさが違う画像のまわりがこの色になる
+  gap: number; // 画像と画像の間の余白（px）
+  background: string; // 背景の色（#rrggbb）。画像の間の余白など、画像のないところがこの色になる
   format: OutputFormat;
 };
 
-// すき間の上限（px）
+// 画像の間の余白の上限（px）
 export const MAX_GAP = 500;
 
 // キーの名前は、ほかのツールと重ならないようにアプリの名前で始め、保存する形を変えたときのために版（v1）を付ける
@@ -101,7 +101,7 @@ function pickOne<T extends string>(value: unknown, choices: readonly T[], fallba
   return found ?? fallback;
 }
 
-// すき間を 0〜MAX_GAP の整数にする。フォームからは文字（"12"）で、保存データからは数で来る
+// 余白を 0〜MAX_GAP の整数にする。フォームからは文字（"12"）で、保存データからは数で来る
 function toGap(value: unknown): number {
   const n = Number(value);
   if (!Number.isFinite(n)) {

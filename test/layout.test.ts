@@ -92,7 +92,7 @@ test('横・元のまま: いちばん高い高さにし、低い画像は上下
   });
 });
 
-test('すき間は画像と画像の間にだけ入り、端には入らない', () => {
+test('余白は画像と画像の間にだけ入り、端には入らない', () => {
   const square = { width: 100, height: 100 };
   const vertical = calculateLayout([square, square, square], { ...verticalFit, gap: 10 });
   assert.equal(vertical.height, 320);
@@ -109,7 +109,7 @@ test('すき間は画像と画像の間にだけ入り、端には入らない',
   );
 });
 
-test('1枚だけのときは、すき間を入れずにそのままの大きさ', () => {
+test('1枚だけのときは、余白を入れずにそのままの大きさ', () => {
   const layout = calculateLayout([{ width: 640, height: 480 }], { ...verticalFit, gap: 50 });
   assert.deepEqual(layout, { width: 640, height: 480, placements: [{ x: 0, y: 0, width: 640, height: 480 }] });
 });

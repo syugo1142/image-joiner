@@ -49,7 +49,9 @@ const NUDGE_STEP_LARGE = 10;
 // 指はマウスよりぶれやすいので、指とペンは広くする
 const DRAG_START_MOUSE = 3;
 const DRAG_START_TOUCH = 10;
-// ボタン・入力欄・選択肢（label）・リンクなど、押すと何かが起きるもの。ここを押しても、選ぶのはやめない
+// ボタン・入力欄・選択肢（label）・リンクなど、押すと何かが起きるもの。ここを押しても、選ぶのはやめない。
+// a は、保存するときに render.ts が作って押すダウンロードのリンクのためにも要る（その click もページ全体に届くので、
+// a を入れないと、保存するたびに選ぶのをやめてしまう）
 const CONTROLS = 'a, button, input, select, textarea, label';
 
 export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor {
@@ -205,7 +207,8 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
     if (!current) {
       return;
     }
-    // ドラッグ中に文字が選ばれたり、画面がスクロールしたりしないようにする
+    // ドラッグ中に文字が選ばれたりしないようにする。
+    // 指でドラッグしても画面がスクロールしないのは、CSS で .handle に付けた touch-action: none のため（preventDefault ではスクロールは止まらない）
     event.preventDefault();
     // どのハンドルか。右・下は 1、左・上は -1（外へ引くと大きくなる向き）。辺の真ん中のハンドルは、動かない向きが 0
     const signX = Number(handle.dataset.x);

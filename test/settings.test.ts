@@ -80,7 +80,7 @@ test('知らない値は、その項目だけ初期値にする', () => {
   assert.deepEqual(settings, { ...DEFAULT_SETTINGS, sizeMode: 'fit' });
 });
 
-test('すき間は 0 から上限までの整数にする（フォームからは文字で来る）', () => {
+test('余白は 0 から上限までの整数にする（フォームからは文字で来る）', () => {
   const gapOf = (gap: unknown) => normalizeSettings({ gap }).gap;
   assert.equal(gapOf('12'), 12);
   assert.equal(gapOf(12.6), 13);

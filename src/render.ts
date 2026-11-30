@@ -28,7 +28,7 @@ export function drawJoinedImage(
     return false;
   }
 
-  // 先に全体を背景の色で塗る。すき間や、大きさが違う画像のまわりがこの色になる
+  // 先に全体を背景の色で塗る。画像の間の余白や、大きさが違う画像のまわりなど、画像のないところがこの色になる
   // （JPEG は透明にできないので、透明な部分のある画像もこの色の上に描く）
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, layout.width, layout.height);
