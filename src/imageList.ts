@@ -5,7 +5,7 @@ import { MAX_SCALE, MIN_SCALE, normalizeScale, type Direction } from './layout.t
 import { el, formatNumber } from './util.ts';
 
 // ボタンなどが操作されたときに呼ぶ関数。何をするか（画像の並びを変えるなど）は app.ts が決める
-export type ImageListActions = {
+type ImageListActions = {
   move: (id: number, step: -1 | 1) => void; // step: -1 で1つ前へ、1 で1つ後ろへ
   remove: (id: number) => void;
   setBesidePrevious: (id: number, beside: boolean) => void; // 前の画像の隣に並べるかを変える

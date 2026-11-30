@@ -433,7 +433,6 @@ test('倍率の欄: 10〜200 の整数にし、空欄や数でないものは 10
   assert.equal(normalizeScale(999), MAX_SCALE);
   assert.equal(normalizeScale(''), 100);
   assert.equal(normalizeScale('abc'), 100);
-  assert.equal(normalizeScale(undefined), 100);
 });
 
 // ---------- 結合後のサイズ（結合後の画像全体を縮小・拡大する） ----------

@@ -19,8 +19,7 @@ import { byId, formatNumber } from './util.ts';
 type App = {
   images: JoinImage[]; // 選んだ画像（並べた順）
   settings: Settings; // 結合方法の設定
-  previewReady: boolean; // プレビューが描けていて、保存できる状態か
-  layout: Layout | null; // 最後にプレビューに描いた配置（押した位置から、どの画像かを探すため）。描いていなければ null
+  layout: Layout | null; // 最後にプレビューに描いた配置（押した位置から、どの画像かを探すため）。描けていなければ null で、保存もできない
   selectedId: number | null; // プレビューで選んでいる画像（枠とハンドルを出す）。選んでいなければ null
   resizeFrom: number; // ハンドルのドラッグを始めたときの倍率（%）
   renderFrame: number; // 予約している描き直し（requestAnimationFrame の番号）。予約がなければ 0
@@ -38,7 +37,6 @@ export function initApp(): void {
   const app: App = {
     images: [],
     settings: loadSettings(),
-    previewReady: false,
     layout: null,
     selectedId: null,
     resizeFrom: DEFAULT_SCALE,
@@ -227,12 +225,12 @@ function scheduleRenderPreview(app: App): void {
 // 選んでいる画像に、枠とハンドルを出す（選んでいないときや、プレビューを描いていないときは消す）
 function showSelection(app: App): void {
   const index = app.images.findIndex((image) => image.id === app.selectedId);
-  const placement = index === -1 ? undefined : app.layout?.placements[index];
-  if (!app.layout || !placement) {
-    app.editor.show(null, 0, '');
+  if (!app.layout || index === -1) {
+    app.editor.show(null, '');
     return;
   }
-  app.editor.show(placement, app.layout.width, `${app.images[index].scale}%`);
+  // 配置（placements）は、画像（images）と同じ順番に並んでいる
+  app.editor.show(app.layout.placements[index], `${app.images[index].scale}%`);
 }
 
 // ---------- 描き直す ----------
@@ -274,7 +272,6 @@ function renderPreview(app: App): void {
   app.dom.previewFrame.hidden = false;
   app.dom.outputSize.textContent = `結合後のサイズ: ${sizeText}`;
   app.dom.downloadButton.disabled = false;
-  app.previewReady = true;
   app.layout = layout;
   showSelection(app);
 }
@@ -290,7 +287,6 @@ function showPreviewNote(app: App, text: string): void {
   canvas.height = 0;
   outputSize.textContent = '';
   downloadButton.disabled = true;
-  app.previewReady = false;
   app.layout = null;
   showSelection(app);
 }
@@ -312,6 +308,7 @@ async function download(app: App): Promise<void> {
     saveMessage.textContent = '画像ファイルを作れませんでした。画像の数を減らして、もう一度試してください。';
   } finally {
     downloadButton.textContent = label;
-    downloadButton.disabled = !app.previewReady;
+    // 保存している間にプレビューを描けなくなっていたら（画像をすべて外したときなど）、押せないままにする
+    downloadButton.disabled = app.layout === null;
   }
 }

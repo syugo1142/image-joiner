@@ -10,7 +10,7 @@ const FILE_TYPES: Record<OutputFormat, { mimeType: string; extension: string }> 
   jpeg: { mimeType: 'image/jpeg', extension: 'jpg' },
 };
 
-// JPEG の画質（0〜1）。ブラウザの初期値と同じ
+// JPEG の画質（0〜1）。書かないときの画質はブラウザごとに決められるので、Chrome の初期値と同じ 0.92 をはっきり指定する
 const JPEG_QUALITY = 0.92;
 
 // 画像を Canvas に描く。描けたら true、Canvas が大きすぎて描けなかったら false

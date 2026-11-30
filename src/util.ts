@@ -1,9 +1,9 @@
 // 画面の部品（DOM の要素）を作る・取り出すための関数と、数を表示する小さな関数
 
 // el() の props に渡せるもの。class・text・on〇〇（イベント）と、要素のプロパティや属性
-export type Props = Record<string, unknown>;
+type Props = Record<string, unknown>;
 // el() の children に渡せるもの。null や undefined は飛ばす
-export type Child = Node | string | number | null | undefined;
+type Child = Node | string | number | null | undefined;
 
 // 要素を作る。例: el('button', { type: 'button', text: '外す', onclick: () => remove() })
 // 文字は textContent で入れるので、HTML として読まれない（ファイル名に <script> などが入っていても安全）

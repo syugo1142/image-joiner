@@ -4,7 +4,7 @@
 import type { Placement } from './layout.ts';
 import { byId } from './util.ts';
 
-export type PreviewEditorActions = {
+type PreviewEditorActions = {
   // プレビューを押した。x, y は、結合後の画像の上での位置（px）
   select: (x: number, y: number) => void;
   // ハンドルのドラッグを始めた
@@ -14,9 +14,8 @@ export type PreviewEditorActions = {
 };
 
 export type PreviewEditor = {
-  // 選んでいる画像に枠とハンドルを出す。placement が null なら消す。
-  // canvasWidth は結合後の画像の幅（px）、label は枠の左上に出す文（倍率）
-  show: (placement: Placement | null, canvasWidth: number, label: string) => void;
+  // 選んでいる画像に枠とハンドルを出す。placement が null なら消す。label は枠の左上に出す文（倍率）
+  show: (placement: Placement | null, label: string) => void;
 };
 
 export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor {
@@ -24,8 +23,8 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
   const canvas = byId('preview', HTMLCanvasElement);
   const selection = byId('selection', HTMLDivElement);
   const label = byId('selection-label', HTMLSpanElement);
-  // 今、枠を出している画像の置き方と、結合後の画像の幅
-  let current: { placement: Placement; canvasWidth: number } | null = null;
+  // 今、枠を出している画像の置き方（結合後の画像の上での位置と大きさ。px）
+  let current: Placement | null = null;
 
   canvas.addEventListener('click', (event) => {
     const rect = canvas.getBoundingClientRect();
@@ -54,9 +53,9 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
       return;
     }
     const stageRect = stage.getBoundingClientRect();
-    // 結合後の画像の px を、画面の上の px に直す割合
-    const ratio = rect.width / current.canvasWidth;
-    const { x, y, width, height } = current.placement;
+    // 結合後の画像の px を、画面の上の px に直す割合（Canvas の幅は、結合後の画像の幅と同じ）
+    const ratio = rect.width / canvas.width;
+    const { x, y, width, height } = current;
     // 位置と大きさは画像ごとに変わるので、クラスでは決められない。style に直接入れる
     selection.style.left = `${rect.left - stageRect.left + x * ratio}px`;
     selection.style.top = `${rect.top - stageRect.top + y * ratio}px`;
@@ -100,8 +99,8 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
   }
 
   return {
-    show(placement, canvasWidth, text) {
-      current = placement ? { placement, canvasWidth } : null;
+    show(placement, text) {
+      current = placement;
       label.textContent = text;
       placeSelection();
     },

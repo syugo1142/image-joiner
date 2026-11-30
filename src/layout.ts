@@ -10,11 +10,11 @@ export type Direction = 'vertical' | 'horizontal';
 // fit: 端がそろうように大きい画像を縮める（拡大はしない） / original: 元の大きさのまま
 export type SizeMode = 'fit' | 'original';
 
-export type Size = { width: number; height: number };
+type Size = { width: number; height: number };
 // 配置を計算する画像。besidePrevious が true なら、前の画像と同じまとまり（縦に結合なら段、横に結合なら列）に並べる。
 // 省略したときと、先頭の画像は、新しいまとまりを始める。
 // scale は画像ごとの倍率（%）。自動で決まった大きさ（そろえる／元のまま）を 100 として、その画像だけに掛ける。省略したら 100
-export type LayoutItem = Size & { besidePrevious?: boolean; scale?: number };
+type LayoutItem = Size & { besidePrevious?: boolean; scale?: number };
 // 1枚の画像を、結合後の画像のどこに（x, y）、どの大きさで（width, height）描くか
 export type Placement = { x: number; y: number; width: number; height: number };
 // 結合後のサイズと、画像ごとの置き方（画像と同じ順番）
@@ -37,9 +37,9 @@ export const MAX_SCALE = 200;
 export const DEFAULT_SCALE = 100;
 
 // 倍率（%）を MIN_SCALE〜MAX_SCALE の整数にする。一覧の欄からは文字（"50"）で、ハンドルからは小数で来る
-export function normalizeScale(value: unknown): number {
-  // 空欄（入力し直している途中など）は 100 にする
-  if (value === '' || value === undefined || value === null) {
+export function normalizeScale(value: string | number): number {
+  // 空欄（入力し直している途中など）は 100 にする（そのまま数にすると 0 になり、10% まで縮んでしまうため）
+  if (value === '') {
     return DEFAULT_SCALE;
   }
   const n = Number(value);
@@ -150,13 +150,13 @@ function layoutVertical(rows: LayoutItem[][], options: LayoutOptions): Layout {
   // 画像ごとの倍率を掛ける。大きさを変えた画像は段の中で上下の真ん中に、狭くなった段は左右の真ん中に置かれる
   sizedRows = applyScales(sizedRows, rows);
 
-  // 結合後の幅は、いちばん広い段の幅（そろえるときは、どの段も同じ幅になる）
+  // 結合後の幅は、いちばん広い段の幅（そろえるときは、倍率を変えていなければ、どの段も同じ幅になる）
   const width = Math.max(...sizedRows.map((row) => rowWidth(row, gap)));
   const placements: Placement[] = [];
   let y = 0;
   for (const row of sizedRows) {
     const rowHeight = Math.max(...row.map((size) => size.height));
-    // 幅が足りない段（元のままのとき）は、左右の真ん中に置く
+    // 幅が足りない段（元のままのときや、倍率を変えたとき）は、左右の真ん中に置く
     const x = Math.floor((width - rowWidth(row, gap)) / 2);
     placements.push(...placeRow(row, x, y, rowHeight, gap));
     y += rowHeight + gap;
@@ -195,7 +195,7 @@ function shrinkRowToWidth(row: Size[], width: number, gap: number): Size[] {
   }));
 }
 
-// 1つの段の画像を、(x, y) から右へ並べる。高さが足りない画像（元のままのとき）は、段の中で上下の真ん中に置く
+// 1つの段の画像を、(x, y) から右へ並べる。高さが足りない画像（元のままのときや、倍率を変えたとき）は、段の中で上下の真ん中に置く
 function placeRow(row: Size[], x: number, y: number, rowHeight: number, gap: number): Placement[] {
   let left = x;
   return row.map((size) => {
@@ -221,13 +221,13 @@ function layoutHorizontal(columns: LayoutItem[][], options: LayoutOptions): Layo
   // 画像ごとの倍率を掛ける。大きさを変えた画像は列の中で左右の真ん中に、低くなった列は上下の真ん中に置かれる
   sizedColumns = applyScales(sizedColumns, columns);
 
-  // 結合後の高さは、いちばん高い列の高さ（そろえるときは、どの列も同じ高さになる）
+  // 結合後の高さは、いちばん高い列の高さ（そろえるときは、倍率を変えていなければ、どの列も同じ高さになる）
   const height = Math.max(...sizedColumns.map((column) => columnHeight(column, gap)));
   const placements: Placement[] = [];
   let x = 0;
   for (const column of sizedColumns) {
     const columnWidth = Math.max(...column.map((size) => size.width));
-    // 高さが足りない列（元のままのとき）は、上下の真ん中に置く
+    // 高さが足りない列（元のままのときや、倍率を変えたとき）は、上下の真ん中に置く
     const y = Math.floor((height - columnHeight(column, gap)) / 2);
     placements.push(...placeColumn(column, x, y, columnWidth, gap));
     x += columnWidth + gap;
@@ -266,7 +266,7 @@ function shrinkColumnToHeight(column: Size[], height: number, gap: number): Size
   }));
 }
 
-// 1つの列の画像を、(x, y) から下へ積む。幅が足りない画像（元のままのとき）は、列の中で左右の真ん中に置く
+// 1つの列の画像を、(x, y) から下へ積む。幅が足りない画像（元のままのときや、倍率を変えたとき）は、列の中で左右の真ん中に置く
 function placeColumn(column: Size[], x: number, y: number, columnWidth: number, gap: number): Placement[] {
   let top = y;
   return column.map((size) => {
