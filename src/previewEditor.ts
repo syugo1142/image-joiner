@@ -1,14 +1,18 @@
 // プレビューの画像を押して選び、四隅のハンドルをドラッグして、その画像の大きさを変える（パワーポイントのような操作）。
 // 配置で「自由に置く」を選んでいるときは、画像をドラッグするか、枠にフォーカスして矢印キーを押すと、画像を動かせる。
 // また、上下左右の辺の真ん中のハンドルで、高さや幅だけを変えられる（画像はゆがむ。辺のハンドルは CSS で自由に置くときだけ出す）。
-// このファイルは、押した位置とドラッグの量を app.ts に伝え、選んでいる画像に枠を出すだけ。
+// 選んでいる画像をもう一度押すか、画像の外の何もないところを押すと、選ぶのをやめて枠を消す（枠があると全体が見えにくいため）。
+// このファイルは、押した位置とドラッグの量（と、押しただけかドラッグしたか）を app.ts に伝え、選んでいる画像に枠を出すだけ。
 // どの画像を選ぶか、倍率や位置をいくつにするかは app.ts が決める
 import type { Placement } from './layout.ts';
 import { byId } from './util.ts';
 
 type PreviewEditorActions = {
-  // プレビューを押した。x, y は、結合後の画像の上での位置（px）
-  select: (x: number, y: number) => void;
+  // プレビューを押した。x, y は、結合後の画像の上での位置（px）。その位置の画像を選ぶ（画像のないところなら、選ぶのをやめる）。
+  // 押した画像を、もう選んでいたら true を返す（もう一度押しただけなら、このファイルが deselect を呼んで、選ぶのをやめる）
+  select: (x: number, y: number) => boolean;
+  // 選ぶのをやめる（枠とハンドルを消す）
+  deselect: () => void;
   // ハンドルのドラッグを始めた。signX・signY は、どのハンドルか（右・下なら 1、左・上なら -1。
   // 辺の真ん中のハンドルでは、動かない向きが 0。上下の辺は signX が 0、左右の辺は signY が 0）
   resizeStart: (signX: number, signY: number) => void;
@@ -40,6 +44,13 @@ const ARROW_KEYS = new Map([
 // 矢印キー1回で動かす量（px）。Shift キーを押しながらなら、大きく動かす
 const NUDGE_STEP = 1;
 const NUDGE_STEP_LARGE = 10;
+// 画像を押してから、これより大きく動かしたらドラッグとみなして、画像を動かし始める（画面の上の px）。
+// ここまで動かさずに離したら「押しただけ」とみなす（押すときに少しぶれても画像が動かず、もう一度押せば選ぶのをやめられるように）。
+// 指はマウスよりぶれやすいので、指とペンは広くする
+const DRAG_START_MOUSE = 3;
+const DRAG_START_TOUCH = 10;
+// ボタン・入力欄・選択肢（label）・リンクなど、押すと何かが起きるもの。ここを押しても、選ぶのはやめない
+const CONTROLS = 'a, button, input, select, textarea, label';
 
 export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor {
   const stage = byId('preview-stage', HTMLDivElement);
@@ -51,11 +62,16 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
   // 画像を動かせるか（配置が「自由に置く」か）
   let movable = false;
 
-  // 自動で並べるときは、押して離したとき（click）に選ぶ（スマホで、プレビューの上から画面をスクロールしたときに選ばないように）
+  // 自動で並べるときは、押して離したとき（click）に選ぶ（スマホで、プレビューの上から画面をスクロールしたときに選ばないように）。
+  // もう選んでいた画像なら、選ぶのをやめる
   canvas.addEventListener('click', (event) => {
     const point = toImagePoint(event);
-    if (!movable && point) {
-      actions.select(point.x, point.y);
+    if (movable || !point) {
+      return;
+    }
+    const wasSelected = actions.select(point.x, point.y);
+    if (wasSelected) {
+      actions.deselect();
     }
   });
   // 自由に置くときは、押した瞬間に選び、そのままドラッグで動かせるようにする
@@ -85,6 +101,23 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
     actions.nudge(direction.x * step, direction.y * step);
   });
 
+  // 最後に押し始めたのが、プレビューの画像かハンドルの上だったか。
+  // 画像やハンドルをドラッグして、プレビューの外で離したときにも click が起きる。Chrome は、ドラッグ中に知らせを集めていた
+  // Canvas やハンドルで click を起こすが、ブラウザによっては、押したところと離したところを両方含む要素（ページ全体など）で起こす。
+  // それを「何もないところを押した」と取り違えないように、click の場所ではなく、押し始めた場所で決める
+  let pressedOnPreview = false;
+  document.addEventListener('pointerdown', (event) => {
+    pressedOnPreview = isOnPreview(event.target);
+  });
+  // 画像の外の、何もないところを押したら、選ぶのをやめる。ボタンや入力欄など、押すと何かが起きるものは除く
+  // （一覧の欄で大きさを変えたり、↑↓で重なりを入れ替えたりしているときに、押すたびに枠が消えないように）。
+  // 押して離したとき（click）に見るので、スマホで画面をスクロールしただけでは、やめない
+  document.addEventListener('click', (event) => {
+    if (!pressedOnPreview && !isControl(event.target)) {
+      actions.deselect();
+    }
+  });
+
   // 画面の幅が変わって、プレビューの表示の大きさや位置が変わったら、枠の位置を合わせ直す
   const observer = new ResizeObserver(() => placeSelection());
   observer.observe(stage);
@@ -99,6 +132,11 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
     }
     const ratio = canvas.width / rect.width;
     return { x: (event.clientX - rect.left) * ratio, y: (event.clientY - rect.top) * ratio, ratio };
+  }
+
+  // 押したものが、プレビューの画像（Canvas）か、枠のハンドルか（枠そのものは押せないので、枠の中で押せるのはハンドルだけ）
+  function isOnPreview(target: EventTarget | null): boolean {
+    return target === canvas || (target instanceof Node && selection.contains(target));
   }
 
   // 枠を、選んでいる画像の上に置く
@@ -120,13 +158,14 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
     selection.hidden = false;
   }
 
-  // 画像のドラッグ（自由に置くとき）。押した位置の画像を選び、離すまで動かす
+  // 画像のドラッグ（自由に置くとき）。押した位置の画像を選び、離すまで動かす。
+  // ドラッグせずに離したとき（押しただけ）は動かさず、もう選んでいた画像なら、選ぶのをやめる
   function startMove(event: PointerEvent): void {
     const point = toImagePoint(event);
     if (!point) {
       return;
     }
-    actions.select(point.x, point.y);
+    const wasSelected = actions.select(point.x, point.y);
     if (!actions.moveStart()) {
       return;
     }
@@ -134,11 +173,31 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
     event.preventDefault();
     const startX = event.clientX;
     const startY = event.clientY;
-    // 動かした量は、ドラッグを始めたときの割合で、結合後の画像の上の px に直す
-    // （画像を外へ動かすと台紙が広がり、プレビューの表示の割合が途中で変わるため）
-    trackPointer(canvas, event.pointerId, (moveEvent) => {
-      actions.move((moveEvent.clientX - startX) * point.ratio, (moveEvent.clientY - startY) * point.ratio);
-    });
+    const dragStart = event.pointerType === 'mouse' ? DRAG_START_MOUSE : DRAG_START_TOUCH;
+    // ドラッグになったか。一度 dragStart より遠くへ動かしたら、離すまでドラッグのまま（押した位置の近くに戻しても動かせる）
+    let dragging = false;
+    trackPointer(
+      canvas,
+      event.pointerId,
+      (moveEvent) => {
+        const dx = moveEvent.clientX - startX;
+        const dy = moveEvent.clientY - startY;
+        if (Math.hypot(dx, dy) > dragStart) {
+          dragging = true;
+        }
+        if (!dragging) {
+          return;
+        }
+        // 動かした量は、ドラッグを始めたときの割合で、結合後の画像の上の px に直す
+        // （画像を外へ動かすと台紙が広がり、プレビューの表示の割合が途中で変わるため）
+        actions.move(dx * point.ratio, dy * point.ratio);
+      },
+      () => {
+        if (!dragging && wasSelected) {
+          actions.deselect();
+        }
+      },
+    );
   }
 
   // ハンドルのドラッグ。大きさを変える
@@ -207,16 +266,40 @@ function isMainPointer(event: PointerEvent): boolean {
   return event.button === 0 && event.isPrimary;
 }
 
-// 指やマウスを離すまで、動くたびに onMove を呼ぶ。マウスでも指でも同じように動くよう、Pointer Events を使う
-function trackPointer(target: HTMLElement, pointerId: number, onMove: (event: PointerEvent) => void): void {
+// 押したものが、押すと何かが起きるもの（CONTROLS）か。label の中の文字を押したときのように、
+// 押した要素を囲む要素がそれなら、それを押したとみなす
+function isControl(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(CONTROLS) !== null;
+}
+
+// 指やマウスを離すまで、動くたびに onMove を呼び、離したら onUp を呼ぶ。マウスでも指でも同じように動くよう、Pointer Events を使う
+function trackPointer(
+  target: HTMLElement,
+  pointerId: number,
+  onMove: (event: PointerEvent) => void,
+  onUp: () => void = () => {},
+): void {
   // 指やマウスが target の外に出ても、離すまで target に知らせが来るようにする
   target.setPointerCapture(pointerId);
-  const end = () => {
-    target.removeEventListener('pointermove', onMove);
+  // 押した指（やマウス）の知らせだけを使う（2本目の指が target の上で動いたり離れたりしても、ドラッグが飛んだり終わったりしないように）
+  const move = (event: PointerEvent) => {
+    if (event.pointerId === pointerId) {
+      onMove(event);
+    }
+  };
+  const end = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId) {
+      return;
+    }
+    target.removeEventListener('pointermove', move);
     target.removeEventListener('pointerup', end);
     target.removeEventListener('pointercancel', end);
+    // ブラウザがドラッグを止めたとき（pointercancel）は、離したのではないので onUp を呼ばない
+    if (event.type === 'pointerup') {
+      onUp();
+    }
   };
-  target.addEventListener('pointermove', onMove);
+  target.addEventListener('pointermove', move);
   target.addEventListener('pointerup', end);
   target.addEventListener('pointercancel', end);
 }

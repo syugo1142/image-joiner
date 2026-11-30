@@ -65,6 +65,7 @@ export function initApp(): void {
     // ここで渡す関数は、プレビューが押されたときに呼ばれる（そのときには app はできている）
     editor: initPreviewEditor({
       select: (x, y) => selectAt(app, x, y),
+      deselect: () => selectImage(app, null),
       resizeStart: (signX, signY) => startResize(app, signX, signY),
       resize: (ratio) => resizeSelected(app, ratio),
       moveStart: () => startMove(app),
@@ -240,11 +241,15 @@ function setScale(app: App, id: number, axis: ScaleAxis, value: string): void {
 }
 
 // プレビューの (x, y) にある画像を選ぶ。画像のないところ（余白など）なら、選ぶのをやめる。
-// 自由に置いて画像が重なっているときは、上に見えている画像（あとに描く、一覧の下のほうの画像）を選ぶので、後ろから探す
-function selectAt(app: App, x: number, y: number): void {
+// 自由に置いて画像が重なっているときは、上に見えている画像（あとに描く、一覧の下のほうの画像）を選ぶので、後ろから探す。
+// その画像をもう選んでいたら true を返す（もう一度押しただけなら、previewEditor.ts が選ぶのをやめさせる）
+function selectAt(app: App, x: number, y: number): boolean {
   const placements = app.layout?.placements ?? [];
   const index = placements.findLastIndex((p) => x >= p.x && x < p.x + p.width && y >= p.y && y < p.y + p.height);
-  selectImage(app, index === -1 ? null : app.images[index].id);
+  const id = index === -1 ? null : app.images[index].id;
+  const wasSelected = id !== null && id === app.selectedId;
+  selectImage(app, id);
+  return wasSelected;
 }
 
 function selectImage(app: App, id: number | null): void {
