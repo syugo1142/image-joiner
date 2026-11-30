@@ -1,22 +1,42 @@
-// プレビューの画像を押して選び、四隅のハンドルをドラッグして、その画像の大きさを変える（パワーポイントのような操作）
+// プレビューの画像を押して選び、四隅のハンドルをドラッグして、その画像の大きさを変える（パワーポイントのような操作）。
+// 配置で「自由に置く」を選んでいるときは、画像をドラッグするか、枠にフォーカスして矢印キーを押すと、画像を動かせる。
 // このファイルは、押した位置とドラッグの量を app.ts に伝え、選んでいる画像に枠を出すだけ。
-// どの画像を選ぶか、倍率をいくつにするかは app.ts が決める
+// どの画像を選ぶか、倍率や位置をいくつにするかは app.ts が決める
 import type { Placement } from './layout.ts';
 import { byId } from './util.ts';
 
 type PreviewEditorActions = {
   // プレビューを押した。x, y は、結合後の画像の上での位置（px）
   select: (x: number, y: number) => void;
-  // ハンドルのドラッグを始めた
-  resizeStart: () => void;
+  // ハンドルのドラッグを始めた。signX・signY は、どの角か（右・下なら 1、左・上なら -1）
+  resizeStart: (signX: number, signY: number) => void;
   // ドラッグを始めたときの大きさを 1 として、どれだけの大きさにしたいか（0.5 なら半分、2 なら 2 倍）
   resize: (ratio: number) => void;
+  // 選んでいる画像を動かし始める（自由に置くとき）。動かせる画像を選んでいれば true
+  moveStart: () => boolean;
+  // 動かし始めたところから、どれだけ動かしたか（結合後の画像の上の px）
+  move: (dx: number, dy: number) => void;
+  // 矢印キーで、選んでいる画像を動かす（結合後の画像の上の px）
+  nudge: (dx: number, dy: number) => void;
 };
 
 export type PreviewEditor = {
-  // 選んでいる画像に枠とハンドルを出す。placement が null なら消す。label は枠の左上に出す文（倍率）
-  show: (placement: Placement | null, label: string) => void;
+  // 選んでいる画像に枠とハンドルを出す。placement が null なら消す。label は枠の左上に出す文（倍率）、name は画像のファイル名
+  show: (placement: Placement | null, label: string, name: string) => void;
+  // 画像を動かせるようにするか（配置が「自由に置く」なら true）
+  setMovable: (movable: boolean) => void;
 };
+
+// 矢印キーと、動かす向き
+const ARROW_KEYS = new Map([
+  ['ArrowLeft', { x: -1, y: 0 }],
+  ['ArrowRight', { x: 1, y: 0 }],
+  ['ArrowUp', { x: 0, y: -1 }],
+  ['ArrowDown', { x: 0, y: 1 }],
+]);
+// 矢印キー1回で動かす量（px）。Shift キーを押しながらなら、大きく動かす
+const NUDGE_STEP = 1;
+const NUDGE_STEP_LARGE = 10;
 
 export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor {
   const stage = byId('preview-stage', HTMLDivElement);
@@ -25,25 +45,58 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
   const label = byId('selection-label', HTMLSpanElement);
   // 今、枠を出している画像の置き方（結合後の画像の上での位置と大きさ。px）
   let current: Placement | null = null;
+  // 画像を動かせるか（配置が「自由に置く」か）
+  let movable = false;
 
+  // 自動で並べるときは、押して離したとき（click）に選ぶ（スマホで、プレビューの上から画面をスクロールしたときに選ばないように）
   canvas.addEventListener('click', (event) => {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width === 0) {
-      return;
+    const point = toImagePoint(event);
+    if (!movable && point) {
+      actions.select(point.x, point.y);
     }
-    // Canvas は CSS で縮めて表示しているので、画面の上の位置を、結合後の画像の上の位置（px）に直す
-    const ratio = canvas.width / rect.width;
-    actions.select((event.clientX - rect.left) * ratio, (event.clientY - rect.top) * ratio);
+  });
+  // 自由に置くときは、押した瞬間に選び、そのままドラッグで動かせるようにする
+  canvas.addEventListener('pointerdown', (event) => {
+    if (movable && isMainPointer(event)) {
+      startMove(event);
+    }
   });
 
   for (const handle of selection.querySelectorAll<HTMLElement>('.handle')) {
-    handle.addEventListener('pointerdown', (event) => startDrag(event, handle));
+    handle.addEventListener('pointerdown', (event) => {
+      if (isMainPointer(event)) {
+        startResize(event, handle);
+      }
+    });
   }
+
+  // 枠にフォーカスがあるとき、矢印キーで画像を動かす（ドラッグはマウスと指でしか使えないので、キーボードでも動かせるようにする）
+  selection.addEventListener('keydown', (event) => {
+    const direction = ARROW_KEYS.get(event.key);
+    if (!movable || !direction) {
+      return;
+    }
+    // 矢印キーで画面がスクロールしないようにする
+    event.preventDefault();
+    const step = event.shiftKey ? NUDGE_STEP_LARGE : NUDGE_STEP;
+    actions.nudge(direction.x * step, direction.y * step);
+  });
 
   // 画面の幅が変わって、プレビューの表示の大きさや位置が変わったら、枠の位置を合わせ直す
   const observer = new ResizeObserver(() => placeSelection());
   observer.observe(stage);
   observer.observe(canvas);
+
+  // 画面の上の位置を、結合後の画像の上の位置（px）に直す。ratio は「結合後の画像の px ÷ 画面の上の px」
+  // （Canvas は CSS で縮めて表示しているため）。プレビューが表示されていなければ null
+  function toImagePoint(event: MouseEvent): { x: number; y: number; ratio: number } | null {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0) {
+      return null;
+    }
+    const ratio = canvas.width / rect.width;
+    return { x: (event.clientX - rect.left) * ratio, y: (event.clientY - rect.top) * ratio, ratio };
+  }
 
   // 枠を、選んでいる画像の上に置く
   function placeSelection(): void {
@@ -64,8 +117,29 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
     selection.hidden = false;
   }
 
-  // ハンドルのドラッグ。マウスでも指でも同じように動くよう、Pointer Events を使う
-  function startDrag(event: PointerEvent, handle: HTMLElement): void {
+  // 画像のドラッグ（自由に置くとき）。押した位置の画像を選び、離すまで動かす
+  function startMove(event: PointerEvent): void {
+    const point = toImagePoint(event);
+    if (!point) {
+      return;
+    }
+    actions.select(point.x, point.y);
+    if (!actions.moveStart()) {
+      return;
+    }
+    // ドラッグ中に文字が選ばれたりしないようにする
+    event.preventDefault();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    // 動かした量は、ドラッグを始めたときの割合で、結合後の画像の上の px に直す
+    // （画像を外へ動かすと台紙が広がり、プレビューの表示の割合が途中で変わるため）
+    trackPointer(canvas, event.pointerId, (moveEvent) => {
+      actions.move((moveEvent.clientX - startX) * point.ratio, (moveEvent.clientY - startY) * point.ratio);
+    });
+  }
+
+  // ハンドルのドラッグ。大きさを変える
+  function startResize(event: PointerEvent, handle: HTMLElement): void {
     if (!current) {
       return;
     }
@@ -78,31 +152,54 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
     const startY = event.clientY;
     // ドラッグを始めたときの、画面の上での枠の幅と高さ
     const { width, height } = selection.getBoundingClientRect();
-    // 指やマウスがハンドルの外に出ても、離すまでこのハンドルに知らせが来るようにする
-    handle.setPointerCapture(event.pointerId);
-    actions.resizeStart();
+    actions.resizeStart(signX, signY);
 
-    const move = (moveEvent: PointerEvent) => {
+    trackPointer(handle, event.pointerId, (moveEvent) => {
       const dx = (moveEvent.clientX - startX) * signX;
       const dy = (moveEvent.clientY - startY) * signY;
       // 動かした量を、枠の対角線の向きに投影して、大きさの割合にする（角を外へ引けば大きく、内へ押せば小さく）
       actions.resize(1 + (dx * width + dy * height) / (width * width + height * height));
-    };
-    const end = () => {
-      handle.removeEventListener('pointermove', move);
-      handle.removeEventListener('pointerup', end);
-      handle.removeEventListener('pointercancel', end);
-    };
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('pointerup', end);
-    handle.addEventListener('pointercancel', end);
+    });
   }
 
   return {
-    show(placement, text) {
+    show(placement, text, name) {
       current = placement;
       label.textContent = text;
+      selection.setAttribute('aria-label', `${name}（矢印キーで動かせます）`);
       placeSelection();
     },
+    setMovable(value) {
+      movable = value;
+      // 自由に置くときは、画像の上でドラッグしても画面がスクロールしないようにする（CSS の .is-free）
+      stage.classList.toggle('is-free', value);
+      // 自由に置くときだけ、枠に Tab キーで移れるようにし、読み上げにも出す（矢印キーで動かすため）
+      if (value) {
+        selection.tabIndex = 0;
+        selection.removeAttribute('aria-hidden');
+      } else {
+        selection.removeAttribute('tabindex');
+        selection.setAttribute('aria-hidden', 'true');
+      }
+    },
   };
+}
+
+// マウスの左ボタンか、1本目の指・ペンで押したか。右クリック（ブラウザのメニューを出す）や2本目の指では、ドラッグを始めない
+function isMainPointer(event: PointerEvent): boolean {
+  return event.button === 0 && event.isPrimary;
+}
+
+// 指やマウスを離すまで、動くたびに onMove を呼ぶ。マウスでも指でも同じように動くよう、Pointer Events を使う
+function trackPointer(target: HTMLElement, pointerId: number, onMove: (event: PointerEvent) => void): void {
+  // 指やマウスが target の外に出ても、離すまで target に知らせが来るようにする
+  target.setPointerCapture(pointerId);
+  const end = () => {
+    target.removeEventListener('pointermove', onMove);
+    target.removeEventListener('pointerup', end);
+    target.removeEventListener('pointercancel', end);
+  };
+  target.addEventListener('pointermove', onMove);
+  target.addEventListener('pointerup', end);
+  target.addEventListener('pointercancel', end);
 }

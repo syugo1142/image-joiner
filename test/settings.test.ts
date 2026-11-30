@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS, isSameSettings, MAX_GAP, normalizeSettings } from '..
 
 test('正しい値は、そのまま使う', () => {
   const settings = {
+    arrangement: 'free',
     direction: 'horizontal',
     sizeMode: 'original',
     outputSizeMode: 'width',
@@ -19,7 +20,30 @@ test('正しい値は、そのまま使う', () => {
 
 test('結合後のサイズを足す前に保存したデータは、結合後のサイズだけ初期値にする', () => {
   const old = { direction: 'horizontal', sizeMode: 'original', gap: 12, background: '#123abc', format: 'jpeg' };
-  assert.deepEqual(normalizeSettings(old), { ...old, outputSizeMode: 'auto', outputSize: 1080 });
+  assert.deepEqual(normalizeSettings(old), { ...old, arrangement: 'auto', outputSizeMode: 'auto', outputSize: 1080 });
+});
+
+test('配置を足す前に保存したデータは、配置だけ「自動で並べる」にし、ほかの設定は残す', () => {
+  const old = {
+    direction: 'horizontal',
+    sizeMode: 'original',
+    outputSizeMode: 'width',
+    outputSize: 800,
+    gap: 12,
+    background: '#123abc',
+    format: 'jpeg',
+  };
+  assert.deepEqual(normalizeSettings(old), { ...old, arrangement: 'auto' });
+});
+
+test('配置は、知らない値なら「自動で並べる」にする', () => {
+  assert.equal(normalizeSettings({ arrangement: 'free' }).arrangement, 'free');
+  assert.equal(normalizeSettings({ arrangement: 'grid' }).arrangement, 'auto');
+});
+
+test('設定が同じかどうかは、配置の違いも見る（違えばプレビューを描き直す）', () => {
+  const base = { ...DEFAULT_SETTINGS };
+  assert.equal(isSameSettings(base, { ...base, arrangement: 'free' }), false);
 });
 
 test('結合後のサイズの指定のしかたは、知らない値なら「指定しない」にする', () => {

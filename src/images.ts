@@ -1,4 +1,5 @@
 // 選ばれたファイルを、画像として読み込む
+import type { FreeBox } from './freeLayout.ts';
 import { DEFAULT_SCALE } from './layout.ts';
 
 export type JoinImage = {
@@ -14,6 +15,9 @@ export type JoinImage = {
   // 画像ごとの倍率（%）。自動で決まった大きさを 100 として、この画像だけ大きさを変える。
   // プレビューの四隅のハンドルか、一覧の「サイズ」の欄で変える
   scale: number;
+  // 配置で「自由に置く」を選んでいるときの、この画像の位置と大きさ（倍率 100% のとき）。プレビューでドラッグして変える。
+  // 「自動で並べる」のときは null（「自由に置く」に切り替えたときに、自動の並びから作る。戻したら捨てる）
+  freeBox: FreeBox | null;
 };
 
 // 次に読み込む画像に付ける番号
@@ -31,7 +35,17 @@ export async function loadImageFile(file: File): Promise<JoinImage> {
     if (width === 0 || height === 0) {
       throw new Error('大きさが分からない画像です');
     }
-    return { id: nextId++, name: file.name, url, element, width, height, besidePrevious: false, scale: DEFAULT_SCALE };
+    return {
+      id: nextId++,
+      name: file.name,
+      url,
+      element,
+      width,
+      height,
+      besidePrevious: false,
+      scale: DEFAULT_SCALE,
+      freeBox: null,
+    };
   } catch (error) {
     URL.revokeObjectURL(url);
     throw error;

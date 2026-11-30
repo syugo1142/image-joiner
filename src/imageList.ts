@@ -1,7 +1,9 @@
-// 選んだ画像の一覧（小さな画像・ファイル名・大きさと、並べ替え・外すボタン、サイズの欄、前の画像の隣に並べるチェックボックス）を作る
+// 選んだ画像の一覧（小さな画像・ファイル名・大きさと、並べ替え・外すボタン、サイズの欄、
+// 前の画像の隣に並べるチェックボックス（自動で並べるときだけ））を作る
 // 一覧は、画像を足したり並べ替えたりするたびに、全部作り直す
 import type { JoinImage } from './images.ts';
 import { MAX_SCALE, MIN_SCALE, normalizeScale, type Direction } from './layout.ts';
+import type { Arrangement } from './settings.ts';
 import { el, formatNumber } from './util.ts';
 
 // ボタンなどが操作されたときに呼ぶ関数。何をするか（画像の並びを変えるなど）は app.ts が決める
@@ -15,14 +17,17 @@ type ImageListActions = {
 
 type ButtonAction = 'up' | 'down' | 'remove';
 
-// direction は、チェックボックスの文（前の画像の「右に」か「下に」か）を決めるために使う
+// 一覧の作り方を決める設定。direction は、チェックボックスの文（前の画像の「右に」か「下に」か）を決めるために使う。
+// arrangement が「自由に置く」のときは、チェックボックスを出さない（段を作らないため）
+type ListOptions = { direction: Direction; arrangement: Arrangement };
+
 export function renderImageList(
   list: HTMLOListElement,
   images: JoinImage[],
-  direction: Direction,
+  options: ListOptions,
   actions: ImageListActions,
 ): void {
-  const items = images.map((image, index) => imageItem(image, index, images.length, direction, actions));
+  const items = images.map((image, index) => imageItem(image, index, images.length, options, actions));
   list.replaceChildren(...items);
 }
 
@@ -31,9 +36,11 @@ function imageItem(
   image: JoinImage,
   index: number,
   count: number,
-  direction: Direction,
+  options: ListOptions,
   actions: ImageListActions,
 ): HTMLLIElement {
+  // 先頭の画像には、隣に並べる「前の画像」がないので出さない
+  const showBesideToggle = index > 0 && options.arrangement === 'auto';
   const size = `${formatNumber(image.width)} × ${formatNumber(image.height)}`;
   return el('li', { class: 'image-item', 'data-id': image.id }, [
     // ファイル名を横に書くので、画像の説明（alt）は空にする（読み上げで同じ名前を2回読ませないため）
@@ -73,8 +80,7 @@ function imageItem(
       ]),
       el('div', { class: 'image-options' }, [
         scaleField(image, actions),
-        // 先頭の画像には、隣に並べる「前の画像」がないので出さない
-        index > 0 ? besideToggle(image, direction, actions) : null,
+        showBesideToggle ? besideToggle(image, options.direction, actions) : null,
       ]),
     ]),
   ]);

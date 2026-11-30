@@ -579,7 +579,20 @@ legend,
 }
 
 /* プレビューを出していないときは、使い方のヒントも隠す */
-.preview-frame[hidden] + .preview-hint {
+.preview-frame[hidden] ~ .preview-hint {
+  display: none;
+}
+
+/* 配置で「自由に置く」を選んでいるとき: 画像をドラッグして動かす。ドラッグ中に画面がスクロールしないようにする（スマホ） */
+.preview-stage.is-free .preview {
+  cursor: move;
+  touch-action: none;
+}
+
+/* 配置で選んでいないほうだけで使う設定とヒントを隠す（:has で、選んでいるラジオボタンを見る。
+   auto-only は「自動で並べる」のときだけ、free-only は「自由に置く」のときだけ出す） */
+.layout:has(input[name="arrangement"][value="free"]:checked) .auto-only,
+.layout:has(input[name="arrangement"][value="auto"]:checked) .free-only {
   display: none;
 }
 

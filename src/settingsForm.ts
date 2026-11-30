@@ -25,6 +25,7 @@ function readForm(form: HTMLFormElement): Settings {
 }
 
 function writeForm(form: HTMLFormElement, settings: Settings): void {
+  setField(form, 'arrangement', settings.arrangement);
   setField(form, 'direction', settings.direction);
   setField(form, 'sizeMode', settings.sizeMode);
   setField(form, 'outputSizeMode', settings.outputSizeMode);

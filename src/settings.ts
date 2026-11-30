@@ -1,10 +1,13 @@
-// 結合方法の設定（向き・画像のサイズ・結合後のサイズ・余白・背景色・保存形式）の型と初期値、localStorage への保存
+// 結合方法の設定（配置・向き・画像のサイズ・結合後のサイズ・余白・背景色・保存形式）の型と初期値、localStorage への保存
 // 画像そのものは保存しない（localStorage は容量が小さく、画像を入れるのに向いていないため）
 import { MAX_SIDE, type Direction, type OutputSizeMode, type SizeMode } from './layout.ts';
 
 export type OutputFormat = 'png' | 'jpeg';
+// 配置。auto: 自動で並べる（向き・画像のサイズ・余白・段で決める） / free: 自由に置く（プレビューでドラッグして動かす。freeLayout.ts）
+export type Arrangement = 'auto' | 'free';
 
 export type Settings = {
+  arrangement: Arrangement;
   direction: Direction;
   sizeMode: SizeMode;
   outputSizeMode: OutputSizeMode; // 結合後のサイズを、幅・高さ・長辺のどれで指定するか（auto は指定しない）
@@ -21,6 +24,7 @@ export const MAX_GAP = 500;
 const STORAGE_KEY = 'image-joiner-settings-v1';
 
 export const DEFAULT_SETTINGS: Settings = {
+  arrangement: 'auto',
   direction: 'vertical',
   sizeMode: 'fit',
   outputSizeMode: 'auto',
@@ -30,6 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   format: 'png',
 };
 
+const ARRANGEMENTS: readonly Arrangement[] = ['auto', 'free'];
 const DIRECTIONS: readonly Direction[] = ['vertical', 'horizontal'];
 const SIZE_MODES: readonly SizeMode[] = ['fit', 'original'];
 const OUTPUT_SIZE_MODES: readonly OutputSizeMode[] = ['auto', 'width', 'height', 'long'];
@@ -40,6 +45,8 @@ const FORMATS: readonly OutputFormat[] = ['png', 'jpeg'];
 export function normalizeSettings(raw: unknown): Settings {
   const value = isRecord(raw) ? raw : {};
   return {
+    // 保存データにない（配置を足す前に保存した）ときは、初期値の「自動で並べる」になる
+    arrangement: pickOne(value.arrangement, ARRANGEMENTS, DEFAULT_SETTINGS.arrangement),
     direction: pickOne(value.direction, DIRECTIONS, DEFAULT_SETTINGS.direction),
     sizeMode: pickOne(value.sizeMode, SIZE_MODES, DEFAULT_SETTINGS.sizeMode),
     outputSizeMode: pickOne(value.outputSizeMode, OUTPUT_SIZE_MODES, DEFAULT_SETTINGS.outputSizeMode),
@@ -52,6 +59,7 @@ export function normalizeSettings(raw: unknown): Settings {
 
 export function isSameSettings(a: Settings, b: Settings): boolean {
   return (
+    a.arrangement === b.arrangement &&
     a.direction === b.direction &&
     a.sizeMode === b.sizeMode &&
     a.outputSizeMode === b.outputSizeMode &&
