@@ -124,8 +124,8 @@ function applyScales(sizes: Size[][], groups: LayoutItem[][]): Size[][] {
   return sizes.map((group, g) => group.map((size, i) => applyScale(size, groups[g][i].scale)));
 }
 
-// 倍率（%）を掛ける。縦横の比は保ち、1px より小さくしない。100% ならそのまま（自由に置くとき（freeLayout.ts）にも使う）
-export function applyScale(size: Size, scale = DEFAULT_SCALE): Size {
+// 倍率（%）を掛ける。縦横の比は保ち、1px より小さくしない。100% ならそのまま
+function applyScale(size: Size, scale = DEFAULT_SCALE): Size {
   if (scale === DEFAULT_SCALE) {
     return size;
   }

@@ -36,7 +36,7 @@
               <label class="choice"><input type="radio" name="arrangement" value="auto">自動で並べる</label>
               <label class="choice"><input type="radio" name="arrangement" value="free">自由に置く</label>
             </div>
-            <p class="hint">「自由に置く」では、プレビューの画像をドラッグして、好きな位置に動かせます。「自動で並べる」に戻すと、動かした位置は元に戻ります。</p>
+            <p class="hint">「自由に置く」では、プレビューの画像をドラッグして、好きな位置に動かせます。「自動で並べる」に戻すと、動かした位置と変えた大きさは元に戻ります。</p>
           </fieldset>
           <!-- auto-only は「自動で並べる」のときだけ使う設定。「自由に置く」のときは CSS で隠す -->
           <fieldset class="auto-only">
@@ -98,7 +98,9 @@
       <div class="preview-frame" id="preview-frame" hidden>
         <div class="preview-stage" id="preview-stage">
           <canvas class="preview" id="preview" role="img" aria-label="結合した画像のプレビュー"></canvas>
-          <!-- 選んだ画像の枠と、大きさを変える四隅のハンドル（マウスと指で使う。キーボードでは一覧の「サイズ」の欄を使う）。
+          <!-- 選んだ画像の枠と、大きさを変えるハンドル（マウスと指で使う。キーボードでは一覧のサイズの欄を使う）。
+               四隅のハンドル（data-x・data-y が -1 か 1）は縦横の比を保って大きさを変える。
+               辺の真ん中のハンドル（edge。動かない向きが 0）は高さや幅だけを変え、「自由に置く」のときだけ CSS で出す。
                「自由に置く」のときだけ、枠に Tab キーで移って、矢印キーで画像を動かせる（tabindex と aria-hidden は previewEditor.ts が切り替える） -->
           <div class="selection" id="selection" role="group" hidden aria-hidden="true">
             <span class="selection-label" id="selection-label" aria-hidden="true"></span>
@@ -106,11 +108,15 @@
             <span class="handle" data-x="1" data-y="-1" aria-hidden="true"></span>
             <span class="handle" data-x="-1" data-y="1" aria-hidden="true"></span>
             <span class="handle" data-x="1" data-y="1" aria-hidden="true"></span>
+            <span class="handle edge" data-x="0" data-y="-1" aria-hidden="true"></span>
+            <span class="handle edge" data-x="0" data-y="1" aria-hidden="true"></span>
+            <span class="handle edge" data-x="-1" data-y="0" aria-hidden="true"></span>
+            <span class="handle edge" data-x="1" data-y="0" aria-hidden="true"></span>
           </div>
         </div>
       </div>
       <p class="hint preview-hint auto-only">プレビューの画像を押すと選べます。四隅の□をドラッグするか、一覧の「サイズ」に数を入れると、その画像だけ大きさを変えられます（10〜200%）。100% より大きくすると、ぼやけることがあります。</p>
-      <p class="hint preview-hint free-only">プレビューの画像をドラッグすると動かせます。選んだ画像の四隅の□をドラッグするか、一覧の「サイズ」に数を入れると、大きさを変えられます（10〜200%）。重なったところは、一覧の下にある画像が上になります（↑↓で入れ替えられます）。キーボードでは、一覧の「サイズ」の欄で画像を選んでから、プレビューの青い枠に移り、矢印キーで動かせます（Shift キーを押しながらだと 10px ずつ）。</p>
+      <p class="hint preview-hint free-only">プレビューの画像をドラッグすると動かせます。選んだ画像の四隅の□で大きさを、上下左右の辺の□で高さや幅だけを変えられます（辺の□を使うと、画像はゆがみます）。一覧の「幅」「高さ」に数を入れても変えられます（10〜200%）。重なったところは、一覧の下にある画像が上になります（↑↓で入れ替えられます）。キーボードでは、一覧の「幅」「高さ」の欄で画像を選んでから、プレビューの青い枠に移り、矢印キーで動かせます（Shift キーを押しながらだと 10px ずつ）。</p>
       <p class="output-size" id="output-size"></p>
       <button type="button" class="primary-button" id="download-button" disabled>画像を保存</button>
       <p class="save-message" id="save-message" role="status"></p>

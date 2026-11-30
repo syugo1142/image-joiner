@@ -519,11 +519,11 @@ legend,
   pointer-events: none;
 }
 
-/* 枠の左上に出す倍率（例: 50%） */
+/* 枠の左上に出す倍率（例: 50%）。角と辺の真ん中のハンドルに重ならないように、角から 10px 内側に置く */
 .selection-label {
   position: absolute;
-  top: 0;
-  left: 0;
+  top: 10px;
+  left: 10px;
   padding: 0 6px;
   background: var(--accent);
   color: var(--on-accent);
@@ -532,7 +532,7 @@ legend,
   line-height: 1.6;
 }
 
-/* 四隅のハンドル。data-x・data-y（-1 か 1）で、どの角かを決める */
+/* 大きさを変えるハンドル。data-x・data-y（-1・0・1）で、どの角か、どの辺の真ん中かを決める */
 .handle {
   position: absolute;
   width: 14px;
@@ -576,6 +576,40 @@ legend,
 .handle[data-x="1"][data-y="-1"],
 .handle[data-x="-1"][data-y="1"] {
   cursor: nesw-resize;
+}
+
+/* 辺の真ん中のハンドル。data-x が 0 なら上下の辺の、data-y が 0 なら左右の辺の真ん中に置く（ハンドルの幅 14px の半分だけずらす） */
+.handle[data-x="0"] {
+  left: calc(50% - 7px);
+  cursor: ns-resize;
+}
+
+.handle[data-y="0"] {
+  top: calc(50% - 7px);
+  cursor: ew-resize;
+}
+
+/* 辺のハンドルは、高さや幅だけを変えて画像をゆがませるので、「自由に置く」のときだけ出す */
+.preview-stage:not(.is-free) .handle.edge {
+  display: none;
+}
+
+/* 枠が小さいときは、辺のハンドルを出さない（角のハンドルと、指で押せる範囲（まわり 10px）が重なって、押し間違えるため）。
+   枠の大きさは画像ごとに変わるので、コンテナークエリで枠の幅・高さを見る（幅が 66px より狭いと重なる） */
+.selection {
+  container-type: size;
+}
+
+@container (max-width: 70px) {
+  .handle[data-x="0"] {
+    display: none;
+  }
+}
+
+@container (max-height: 70px) {
+  .handle[data-y="0"] {
+    display: none;
+  }
 }
 
 /* プレビューを出していないときは、使い方のヒントも隠す */

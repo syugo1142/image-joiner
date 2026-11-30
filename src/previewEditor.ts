@@ -1,5 +1,6 @@
 // プレビューの画像を押して選び、四隅のハンドルをドラッグして、その画像の大きさを変える（パワーポイントのような操作）。
 // 配置で「自由に置く」を選んでいるときは、画像をドラッグするか、枠にフォーカスして矢印キーを押すと、画像を動かせる。
+// また、上下左右の辺の真ん中のハンドルで、高さや幅だけを変えられる（画像はゆがむ。辺のハンドルは CSS で自由に置くときだけ出す）。
 // このファイルは、押した位置とドラッグの量を app.ts に伝え、選んでいる画像に枠を出すだけ。
 // どの画像を選ぶか、倍率や位置をいくつにするかは app.ts が決める
 import type { Placement } from './layout.ts';
@@ -8,9 +9,11 @@ import { byId } from './util.ts';
 type PreviewEditorActions = {
   // プレビューを押した。x, y は、結合後の画像の上での位置（px）
   select: (x: number, y: number) => void;
-  // ハンドルのドラッグを始めた。signX・signY は、どの角か（右・下なら 1、左・上なら -1）
+  // ハンドルのドラッグを始めた。signX・signY は、どのハンドルか（右・下なら 1、左・上なら -1。
+  // 辺の真ん中のハンドルでは、動かない向きが 0。上下の辺は signX が 0、左右の辺は signY が 0）
   resizeStart: (signX: number, signY: number) => void;
-  // ドラッグを始めたときの大きさを 1 として、どれだけの大きさにしたいか（0.5 なら半分、2 なら 2 倍）
+  // ドラッグを始めたときの大きさを 1 として、どれだけの大きさにしたいか（0.5 なら半分、2 なら 2 倍）。
+  // 角なら画像全体の、上下の辺なら高さの、左右の辺なら幅の割合
   resize: (ratio: number) => void;
   // 選んでいる画像を動かし始める（自由に置くとき）。動かせる画像を選んでいれば true
   moveStart: () => boolean;
@@ -145,7 +148,7 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
     }
     // ドラッグ中に文字が選ばれたり、画面がスクロールしたりしないようにする
     event.preventDefault();
-    // どの角か。右・下の角は 1、左・上の角は -1（外へ引くと大きくなる向き）
+    // どのハンドルか。右・下は 1、左・上は -1（外へ引くと大きくなる向き）。辺の真ん中のハンドルは、動かない向きが 0
     const signX = Number(handle.dataset.x);
     const signY = Number(handle.dataset.y);
     const startX = event.clientX;
@@ -155,10 +158,10 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
     actions.resizeStart(signX, signY);
 
     trackPointer(handle, event.pointerId, (moveEvent) => {
+      // 外へ向かって動かした量（内へ押すとマイナス）
       const dx = (moveEvent.clientX - startX) * signX;
       const dy = (moveEvent.clientY - startY) * signY;
-      // 動かした量を、枠の対角線の向きに投影して、大きさの割合にする（角を外へ引けば大きく、内へ押せば小さく）
-      actions.resize(1 + (dx * width + dy * height) / (width * width + height * height));
+      actions.resize(resizeRatio(signX, signY, dx, dy, width, height));
     });
   }
 
@@ -183,6 +186,20 @@ export function initPreviewEditor(actions: PreviewEditorActions): PreviewEditor 
       }
     },
   };
+}
+
+// ハンドルを外へ dx, dy（画面の上の px）動かしたときの、大きさの割合。width, height はドラッグを始めたときの枠の大きさ
+function resizeRatio(signX: number, signY: number, dx: number, dy: number, width: number, height: number): number {
+  // 左右の辺: 横に動かした分だけ、幅を変える（辺が指やマウスにぴったりついてくる）
+  if (signY === 0) {
+    return 1 + dx / width;
+  }
+  // 上下の辺: 縦に動かした分だけ、高さを変える
+  if (signX === 0) {
+    return 1 + dy / height;
+  }
+  // 角: 動かした量を、枠の対角線の向きに投影して、大きさの割合にする（角を外へ引けば大きく、内へ押せば小さく）
+  return 1 + (dx * width + dy * height) / (width * width + height * height);
 }
 
 // マウスの左ボタンか、1本目の指・ペンで押したか。右クリック（ブラウザのメニューを出す）や2本目の指では、ドラッグを始めない

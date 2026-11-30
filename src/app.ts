@@ -1,14 +1,14 @@
 // 画面全体をまとめる。状態（選んだ画像と設定）を持ち、操作があったら状態を変えて、一覧とプレビューを描き直す
 import { initFilePicker } from './filePicker.ts';
+import { appendBox, boxesFromLayout, calculateFreeLayout, resizeFreeBox, type FreeBox } from './freeLayout.ts';
 import {
-  appendBox,
-  boxesFromLayout,
-  calculateFreeLayout,
-  resizeFromCorner,
-  type FreeBox,
-  type FreeItem,
-} from './freeLayout.ts';
-import { focusMoveButton, focusRemoveButton, markSelected, renderImageList, updateScaleField } from './imageList.ts';
+  focusMoveButton,
+  focusRemoveButton,
+  markSelected,
+  renderImageList,
+  updateScaleField,
+  type ScaleAxis,
+} from './imageList.ts';
 import { loadImageFile, releaseImage, type JoinImage } from './images.ts';
 import {
   calculateLayout,
@@ -29,12 +29,13 @@ type App = {
   settings: Settings; // 結合方法の設定
   layout: Layout | null; // 最後にプレビューに描いた配置（押した位置から、どの画像かを探すため）。描けていなければ null で、保存もできない
   selectedId: number | null; // プレビューで選んでいる画像（枠とハンドルを出す）。選んでいなければ null
-  resizeFrom: number; // ハンドルのドラッグを始めたときの倍率（%）
-  // 自由に置くとき、ドラッグ（動かす・大きさを変える）を始めたときの、選んでいる画像の位置と大きさ（box）と、
+  resizeFrom: number; // ハンドルのドラッグを始めたときの倍率（%。自動で並べるとき）
+  // 自由に置くとき、ドラッグ（動かす・大きさを変える）を始めたときの、選んでいる画像の位置と倍率（box）と、
   // そのときの outputRatio。自動で並べるときは null
   dragFrom: { box: FreeBox; outputRatio: number } | null;
-  // ドラッグしているハンドルの角。右・下なら 1、左・上なら -1（自由に置くとき、反対の角をその場に残すため）
-  resizeCorner: { signX: number; signY: number };
+  // ドラッグしているハンドル。右・下なら 1、左・上なら -1、辺の真ん中のハンドルでは動かない向きが 0
+  // （自由に置くとき、どちらの向きの倍率を変えるかと、反対側をその場に残すために使う）
+  resizeHandle: { signX: number; signY: number };
   // 最後に描いたプレビューで、結合後のサイズに合わせて縮小・拡大した割合（結合後の画像の px ÷ 縮小・拡大する前の px）。
   // プレビューの上で動かした量を、画像の位置（縮小・拡大する前の px）に直すために使う
   outputRatio: number;
@@ -57,7 +58,7 @@ export function initApp(): void {
     selectedId: null,
     resizeFrom: DEFAULT_SCALE,
     dragFrom: null,
-    resizeCorner: { signX: 1, signY: 1 },
+    resizeHandle: { signX: 1, signY: 1 },
     outputRatio: 1,
     renderFrame: 0,
     dom: findElements(),
@@ -185,7 +186,8 @@ function changeSettings(app: App, settings: Settings): void {
 }
 
 // 配置を切り替えた。「自由に置く」にしたら、今の自動の並びを、そのまま動かし始める位置にする。
-// 「自動で並べる」に戻したら、動かした位置を捨てる（画像ごとの倍率は残す）
+// 「自動で並べる」に戻したら、自由に置くあいだに変えた位置と大きさを捨てる
+// （幅と高さを別々に変えたゆがんだ形は、自動の並びでは使えないため。自動で並べるときの倍率 scale は、切り替える前のまま）
 function changeArrangement(app: App): void {
   const free = app.settings.arrangement === 'free';
   app.editor.setMovable(free);
@@ -200,7 +202,8 @@ function changeArrangement(app: App): void {
     app.images.map((image) => ({ ...image, scale: DEFAULT_SCALE })),
     app.settings,
   );
-  boxesFromLayout(scaled, unscaled).forEach((box, index) => {
+  const scales = app.images.map((image) => image.scale);
+  boxesFromLayout(scaled, unscaled, scales).forEach((box, index) => {
     app.images[index].freeBox = box;
   });
 }
@@ -217,13 +220,21 @@ function setBesidePrevious(app: App, id: number, beside: boolean): void {
 
 // ---------- 画像ごとの大きさ（プレビューのハンドルと、一覧のサイズの欄） ----------
 
-// 一覧のサイズの欄で、倍率を変えた
-function setScale(app: App, id: number, value: string): void {
+// 一覧のサイズの欄で、倍率を変えた。axis は、どの欄か（自動で並べるときの「サイズ」か、自由に置くときの「幅」「高さ」か）。
+// 自由に置くときは、画像の左上の角をその場に残す
+function setScale(app: App, id: number, axis: ScaleAxis, value: string): void {
   const image = app.images.find((item) => item.id === id);
   if (!image) {
     return;
   }
-  image.scale = normalizeScale(value);
+  const scale = normalizeScale(value);
+  if (axis === 'both') {
+    image.scale = scale;
+  } else if (image.freeBox && axis === 'x') {
+    image.freeBox = { ...image.freeBox, scaleX: scale };
+  } else if (image.freeBox) {
+    image.freeBox = { ...image.freeBox, scaleY: scale };
+  }
   // 一覧は作り直さない（作り直すと、打っている欄からフォーカスが消える）
   renderPreview(app);
 }
@@ -249,23 +260,28 @@ function selectedImage(app: App): JoinImage | undefined {
 function startResize(app: App, signX: number, signY: number): void {
   const image = selectedImage(app);
   app.resizeFrom = image?.scale ?? DEFAULT_SCALE;
-  app.resizeCorner = { signX, signY };
+  app.resizeHandle = { signX, signY };
   app.dragFrom = image?.freeBox ? { box: image.freeBox, outputRatio: app.outputRatio } : null;
 }
 
 // ハンドルのドラッグに合わせて、選んでいる画像の倍率を変える。
-// 自由に置くときは、ドラッグしている角の反対の角がその場に残るように、位置も変える
+// 自由に置くときは、角なら幅と高さを、上下の辺なら高さだけを、左右の辺なら幅だけを変え、
+// ドラッグしている角や辺の反対側がその場に残るように、位置も変える
 function resizeSelected(app: App, ratio: number): void {
   const image = selectedImage(app);
   if (!image) {
     return;
   }
-  image.scale = normalizeScale(app.resizeFrom * ratio);
   if (app.dragFrom) {
-    const { signX, signY } = app.resizeCorner;
-    image.freeBox = resizeFromCorner(app.dragFrom.box, app.resizeFrom, image.scale, signX, signY);
+    const { signX, signY } = app.resizeHandle;
+    const box = resizeFreeBox(app.dragFrom.box, ratio, signX, signY);
+    image.freeBox = box;
+    updateScaleField(app.dom.list, image.id, 'x', box.scaleX);
+    updateScaleField(app.dom.list, image.id, 'y', box.scaleY);
+  } else {
+    image.scale = normalizeScale(app.resizeFrom * ratio);
+    updateScaleField(app.dom.list, image.id, 'both', image.scale);
   }
-  updateScaleField(app.dom.list, image.id, image.scale);
   scheduleRenderPreview(app);
 }
 
@@ -324,7 +340,19 @@ function showSelection(app: App): void {
   }
   // 配置（placements）は、画像（images）と同じ順番に並んでいる
   const image = app.images[index];
-  app.editor.show(app.layout.placements[index], `${image.scale}%`, image.name);
+  app.editor.show(app.layout.placements[index], scaleLabel(image), image.name);
+}
+
+// 枠の左上に出す倍率。自由に置いて、幅と高さの倍率を別々に変えたときは「50% × 80%」（幅 × 高さ）
+function scaleLabel(image: JoinImage): string {
+  const box = image.freeBox;
+  if (!box) {
+    return `${image.scale}%`;
+  }
+  if (box.scaleX === box.scaleY) {
+    return `${box.scaleX}%`;
+  }
+  return `${box.scaleX}% × ${box.scaleY}%`;
 }
 
 // ---------- 描き直す ----------
@@ -336,7 +364,7 @@ function update(app: App): void {
     move: (id, step) => moveImage(app, id, step),
     remove: (id) => removeImage(app, id),
     setBesidePrevious: (id, beside) => setBesidePrevious(app, id, beside),
-    setScale: (id, value) => setScale(app, id, value),
+    setScale: (id, axis, value) => setScale(app, id, axis, value),
     select: (id) => selectImage(app, id),
   });
   markSelected(app.dom.list, app.selectedId);
@@ -378,18 +406,18 @@ function baseLayout(app: App): Layout {
   if (app.settings.arrangement === 'auto') {
     return calculateLayout(app.images, app.settings);
   }
-  return calculateFreeLayout(freeItems(app));
+  return calculateFreeLayout(freeBoxes(app));
 }
 
 // 自由に置くときの、画像ごとの位置と倍率（一覧の順）。
 // まだ位置のない画像（自由に置いているときに足した画像）は、ここで、それより前の画像のいちばん下に置く
-function freeItems(app: App): FreeItem[] {
-  const items: FreeItem[] = [];
+function freeBoxes(app: App): FreeBox[] {
+  const boxes: FreeBox[] = [];
   for (const image of app.images) {
-    image.freeBox ??= appendBox(items, image);
-    items.push({ box: image.freeBox, scale: image.scale });
+    image.freeBox ??= appendBox(boxes, image);
+    boxes.push(image.freeBox);
   }
-  return items;
+  return boxes;
 }
 
 // プレビューの代わりに、説明の文を出す（画像がないときや、大きすぎて作れないとき）
