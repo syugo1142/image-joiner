@@ -1,7 +1,17 @@
 // 配置の計算（src/layout.ts）のテスト。npm test で動かす
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { calculateLayout, isTooLarge, MAX_AREA, MAX_SIDE, resizeLayout, type LayoutOptions } from '../src/layout.ts';
+import {
+  calculateLayout,
+  isTooLarge,
+  MAX_AREA,
+  MAX_SCALE,
+  MAX_SIDE,
+  MIN_SCALE,
+  normalizeScale,
+  resizeLayout,
+  type LayoutOptions,
+} from '../src/layout.ts';
 
 const verticalFit: LayoutOptions = { direction: 'vertical', sizeMode: 'fit', gap: 0 };
 
@@ -323,6 +333,107 @@ test('余白が広すぎて段を縮めきれなくても、画像は 1px 以上
     assert.ok(p.x >= 0 && p.y >= 0);
     assert.ok(p.x + p.width <= layout.width && p.y + p.height <= layout.height);
   }
+});
+
+// ---------- 画像ごとの倍率（%） ----------
+
+test('倍率: そろえたあとの大きさに掛け、その画像だけ小さくする（左右の真ん中に置く）', () => {
+  const layout = calculateLayout(
+    [
+      { width: 400, height: 200 },
+      { width: 200, height: 300, scale: 50 },
+    ],
+    verticalFit,
+  );
+  // そろえると幅 200。2枚目はその 50% で 100 × 150 になり、(200 - 100) / 2 = 50 右へずれる
+  assert.deepEqual(layout, {
+    width: 200,
+    height: 250,
+    placements: [
+      { x: 0, y: 0, width: 200, height: 100 },
+      { x: 50, y: 100, width: 100, height: 150 },
+    ],
+  });
+});
+
+test('倍率: 段の中の画像を小さくすると、段の中で上下の真ん中に置き、狭くなった段は左右の真ん中に置く', () => {
+  const layout = calculateLayout(
+    [
+      { width: 800, height: 400 },
+      { width: 460, height: 370 },
+      { width: 340, height: 370, besidePrevious: true, scale: 50 },
+    ],
+    verticalFit,
+  );
+  // 2段目は 460 + 170 = 630。(800 - 630) / 2 = 85。170 × 185 の画像は (370 - 185) / 2 = 92 下げる
+  assert.deepEqual(layout, {
+    width: 800,
+    height: 770,
+    placements: [
+      { x: 0, y: 0, width: 800, height: 400 },
+      { x: 85, y: 400, width: 460, height: 370 },
+      { x: 545, y: 492, width: 170, height: 185 },
+    ],
+  });
+});
+
+test('倍率: 100% より大きくすると拡大し、結合後の画像もそのぶん広くなる', () => {
+  const square = { width: 100, height: 100 };
+  const layout = calculateLayout([square, { ...square, scale: 200 }], verticalFit);
+  assert.deepEqual(layout, {
+    width: 200,
+    height: 300,
+    placements: [
+      { x: 50, y: 0, width: 100, height: 100 },
+      { x: 0, y: 100, width: 200, height: 200 },
+    ],
+  });
+});
+
+test('倍率: 元のままでも、その画像だけ大きさを変える', () => {
+  const layout = calculateLayout(
+    [
+      { width: 400, height: 200, scale: 50 },
+      { width: 200, height: 300 },
+    ],
+    { direction: 'vertical', sizeMode: 'original', gap: 0 },
+  );
+  assert.deepEqual(
+    layout.placements.map((p) => [p.width, p.height]),
+    [
+      [200, 100],
+      [200, 300],
+    ],
+  );
+});
+
+test('倍率: 横に結合では、小さくした画像を上下の真ん中に置く', () => {
+  const layout = calculateLayout(
+    [
+      { width: 400, height: 200 },
+      { width: 300, height: 600, scale: 50 },
+    ],
+    { direction: 'horizontal', sizeMode: 'fit', gap: 0 },
+  );
+  // そろえると 100 × 200。その 50% で 50 × 100 になり、(200 - 100) / 2 = 50 下げる
+  assert.deepEqual(layout, {
+    width: 450,
+    height: 200,
+    placements: [
+      { x: 0, y: 0, width: 400, height: 200 },
+      { x: 400, y: 50, width: 50, height: 100 },
+    ],
+  });
+});
+
+test('倍率の欄: 10〜200 の整数にし、空欄や数でないものは 100 にする', () => {
+  assert.equal(normalizeScale('50'), 50);
+  assert.equal(normalizeScale(12.6), 13);
+  assert.equal(normalizeScale(5), MIN_SCALE);
+  assert.equal(normalizeScale(999), MAX_SCALE);
+  assert.equal(normalizeScale(''), 100);
+  assert.equal(normalizeScale('abc'), 100);
+  assert.equal(normalizeScale(undefined), 100);
 });
 
 // ---------- 結合後のサイズ（結合後の画像全体を縮小・拡大する） ----------

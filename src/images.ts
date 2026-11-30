@@ -1,4 +1,5 @@
 // 選ばれたファイルを、画像として読み込む
+import { DEFAULT_SCALE } from './layout.ts';
 
 export type JoinImage = {
   id: number; // 並べ替えや外すときに、どの画像かを見分ける番号
@@ -10,6 +11,9 @@ export type JoinImage = {
   // true なら、前の画像の隣（縦に結合なら右、横に結合なら下）に並べる。一覧のチェックボックスで変える。
   // 先頭の画像では使わない（並べ替えで先頭に来ても値は残し、また2枚目以降に戻ったら効く）
   besidePrevious: boolean;
+  // 画像ごとの倍率（%）。自動で決まった大きさを 100 として、この画像だけ大きさを変える。
+  // プレビューの四隅のハンドルか、一覧の「サイズ」の欄で変える
+  scale: number;
 };
 
 // 次に読み込む画像に付ける番号
@@ -27,7 +31,7 @@ export async function loadImageFile(file: File): Promise<JoinImage> {
     if (width === 0 || height === 0) {
       throw new Error('大きさが分からない画像です');
     }
-    return { id: nextId++, name: file.name, url, element, width, height, besidePrevious: false };
+    return { id: nextId++, name: file.name, url, element, width, height, besidePrevious: false, scale: DEFAULT_SCALE };
   } catch (error) {
     URL.revokeObjectURL(url);
     throw error;

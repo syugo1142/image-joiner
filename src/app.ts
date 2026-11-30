@@ -1,8 +1,16 @@
 // 画面全体をまとめる。状態（選んだ画像と設定）を持ち、操作があったら状態を変えて、一覧とプレビューを描き直す
 import { initFilePicker } from './filePicker.ts';
-import { focusMoveButton, focusRemoveButton, renderImageList } from './imageList.ts';
+import { focusMoveButton, focusRemoveButton, markSelected, renderImageList, updateScaleField } from './imageList.ts';
 import { loadImageFile, releaseImage, type JoinImage } from './images.ts';
-import { calculateLayout, isTooLarge, resizeLayout } from './layout.ts';
+import {
+  calculateLayout,
+  DEFAULT_SCALE,
+  isTooLarge,
+  normalizeScale,
+  resizeLayout,
+  type Layout,
+} from './layout.ts';
+import { initPreviewEditor, type PreviewEditor } from './previewEditor.ts';
 import { canvasToBlob, downloadBlob, drawJoinedImage, outputFileName } from './render.ts';
 import { isSameSettings, loadSettings, saveSettings, type Settings } from './settings.ts';
 import { initSettingsForm } from './settingsForm.ts';
@@ -12,7 +20,12 @@ type App = {
   images: JoinImage[]; // 選んだ画像（並べた順）
   settings: Settings; // 結合方法の設定
   previewReady: boolean; // プレビューが描けていて、保存できる状態か
+  layout: Layout | null; // 最後にプレビューに描いた配置（押した位置から、どの画像かを探すため）。描いていなければ null
+  selectedId: number | null; // プレビューで選んでいる画像（枠とハンドルを出す）。選んでいなければ null
+  resizeFrom: number; // ハンドルのドラッグを始めたときの倍率（%）
+  renderFrame: number; // 予約している描き直し（requestAnimationFrame の番号）。予約がなければ 0
   dom: AppElements;
+  editor: PreviewEditor;
 };
 
 // index.html の要素（findElements が返すものの型）
@@ -26,7 +39,17 @@ export function initApp(): void {
     images: [],
     settings: loadSettings(),
     previewReady: false,
+    layout: null,
+    selectedId: null,
+    resizeFrom: DEFAULT_SCALE,
+    renderFrame: 0,
     dom: findElements(),
+    // ここで渡す関数は、プレビューが押されたときに呼ばれる（そのときには app はできている）
+    editor: initPreviewEditor({
+      select: (x, y) => selectAt(app, x, y),
+      resizeStart: () => startResize(app),
+      resize: (ratio) => resizeSelected(app, ratio),
+    }),
   };
 
   initFilePicker((files) => addFiles(app, files));
@@ -98,6 +121,9 @@ function removeImage(app: App, id: number): void {
   }
   releaseImage(app.images[index]);
   app.images.splice(index, 1);
+  if (app.selectedId === id) {
+    app.selectedId = null;
+  }
   update(app);
   // 外した行の次（なければ前）の「外す」ボタンへフォーカスを移す。画像がなくなったら、画像を選ぶ欄へ
   if (!focusRemoveButton(app.dom.list, index)) {
@@ -108,6 +134,7 @@ function removeImage(app: App, id: number): void {
 function clearImages(app: App): void {
   app.images.forEach(releaseImage);
   app.images = [];
+  app.selectedId = null;
   update(app);
   app.dom.message.textContent = 'すべての画像を外しました。';
   app.dom.fileInput.focus();
@@ -141,6 +168,73 @@ function setBesidePrevious(app: App, id: number, beside: boolean): void {
   renderPreview(app);
 }
 
+// ---------- 画像ごとの大きさ（プレビューのハンドルと、一覧のサイズの欄） ----------
+
+// 一覧のサイズの欄で、倍率を変えた
+function setScale(app: App, id: number, value: string): void {
+  const image = app.images.find((item) => item.id === id);
+  if (!image) {
+    return;
+  }
+  image.scale = normalizeScale(value);
+  // 一覧は作り直さない（作り直すと、打っている欄からフォーカスが消える）
+  renderPreview(app);
+}
+
+// プレビューの (x, y) にある画像を選ぶ。画像のないところ（余白など）なら、選ぶのをやめる
+function selectAt(app: App, x: number, y: number): void {
+  const placements = app.layout?.placements ?? [];
+  const index = placements.findIndex((p) => x >= p.x && x < p.x + p.width && y >= p.y && y < p.y + p.height);
+  selectImage(app, index === -1 ? null : app.images[index].id);
+}
+
+function selectImage(app: App, id: number | null): void {
+  app.selectedId = id;
+  markSelected(app.dom.list, id);
+  showSelection(app);
+}
+
+function selectedImage(app: App): JoinImage | undefined {
+  return app.images.find((image) => image.id === app.selectedId);
+}
+
+function startResize(app: App): void {
+  app.resizeFrom = selectedImage(app)?.scale ?? DEFAULT_SCALE;
+}
+
+// ハンドルのドラッグに合わせて、選んでいる画像の倍率を変える
+function resizeSelected(app: App, ratio: number): void {
+  const image = selectedImage(app);
+  if (!image) {
+    return;
+  }
+  image.scale = normalizeScale(app.resizeFrom * ratio);
+  updateScaleField(app.dom.list, image.id, image.scale);
+  scheduleRenderPreview(app);
+}
+
+// ドラッグ中は、指やマウスが動くたびにとても多く呼ばれるので、描き直しは画面の更新1回につき1回にまとめる
+function scheduleRenderPreview(app: App): void {
+  if (app.renderFrame !== 0) {
+    return;
+  }
+  app.renderFrame = requestAnimationFrame(() => {
+    app.renderFrame = 0;
+    renderPreview(app);
+  });
+}
+
+// 選んでいる画像に、枠とハンドルを出す（選んでいないときや、プレビューを描いていないときは消す）
+function showSelection(app: App): void {
+  const index = app.images.findIndex((image) => image.id === app.selectedId);
+  const placement = index === -1 ? undefined : app.layout?.placements[index];
+  if (!app.layout || !placement) {
+    app.editor.show(null, 0, '');
+    return;
+  }
+  app.editor.show(placement, app.layout.width, `${app.images[index].scale}%`);
+}
+
 // ---------- 描き直す ----------
 
 // 状態が変わったら、一覧とプレビューを描き直す
@@ -149,7 +243,10 @@ function update(app: App): void {
     move: (id, step) => moveImage(app, id, step),
     remove: (id) => removeImage(app, id),
     setBesidePrevious: (id, beside) => setBesidePrevious(app, id, beside),
+    setScale: (id, value) => setScale(app, id, value),
+    select: (id) => selectImage(app, id),
   });
+  markSelected(app.dom.list, app.selectedId);
   app.dom.clearButton.hidden = app.images.length === 0;
   renderPreview(app);
 }
@@ -178,6 +275,8 @@ function renderPreview(app: App): void {
   app.dom.outputSize.textContent = `結合後のサイズ: ${sizeText}`;
   app.dom.downloadButton.disabled = false;
   app.previewReady = true;
+  app.layout = layout;
+  showSelection(app);
 }
 
 // プレビューの代わりに、説明の文を出す（画像がないときや、大きすぎて作れないとき）
@@ -192,6 +291,8 @@ function showPreviewNote(app: App, text: string): void {
   outputSize.textContent = '';
   downloadButton.disabled = true;
   app.previewReady = false;
+  app.layout = null;
+  showSelection(app);
 }
 
 // ---------- 保存 ----------

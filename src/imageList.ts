@@ -1,7 +1,7 @@
-// 選んだ画像の一覧（小さな画像・ファイル名・大きさと、並べ替え・外すボタン、前の画像の隣に並べるチェックボックス）を作る
+// 選んだ画像の一覧（小さな画像・ファイル名・大きさと、並べ替え・外すボタン、サイズの欄、前の画像の隣に並べるチェックボックス）を作る
 // 一覧は、画像を足したり並べ替えたりするたびに、全部作り直す
 import type { JoinImage } from './images.ts';
-import type { Direction } from './layout.ts';
+import { MAX_SCALE, MIN_SCALE, normalizeScale, type Direction } from './layout.ts';
 import { el, formatNumber } from './util.ts';
 
 // ボタンなどが操作されたときに呼ぶ関数。何をするか（画像の並びを変えるなど）は app.ts が決める
@@ -9,6 +9,8 @@ export type ImageListActions = {
   move: (id: number, step: -1 | 1) => void; // step: -1 で1つ前へ、1 で1つ後ろへ
   remove: (id: number) => void;
   setBesidePrevious: (id: number, beside: boolean) => void; // 前の画像の隣に並べるかを変える
+  setScale: (id: number, value: string) => void; // サイズの欄に入れた値（文字のまま渡す。整えるのは app.ts）
+  select: (id: number) => void; // サイズの欄にフォーカスが来たら、その画像をプレビューでも選ぶ
 };
 
 type ButtonAction = 'up' | 'down' | 'remove';
@@ -69,10 +71,37 @@ function imageItem(
           }),
         ]),
       ]),
-      // 先頭の画像には、隣に並べる「前の画像」がないので出さない
-      index > 0 ? besideToggle(image, direction, actions) : null,
+      el('div', { class: 'image-options' }, [
+        scaleField(image, actions),
+        // 先頭の画像には、隣に並べる「前の画像」がないので出さない
+        index > 0 ? besideToggle(image, direction, actions) : null,
+      ]),
     ]),
   ]);
+}
+
+// 「サイズ [100] %」の欄。プレビューの四隅のハンドルはマウスと指で使うので、キーボードでも大きさを変えられるように付ける
+function scaleField(image: JoinImage, actions: ImageListActions): HTMLLabelElement {
+  const input = el('input', {
+    type: 'number',
+    min: MIN_SCALE,
+    max: MAX_SCALE,
+    step: 1,
+    inputmode: 'numeric',
+    value: String(image.scale),
+    // 見える文はどの行も同じなので、読み上げではファイル名も読む
+    'aria-label': `${image.name} のサイズ（%）`,
+    'data-scale-id': image.id,
+  });
+  // 打つたびにプレビューを変える（一覧は作り直さないので、フォーカスは欄に残る）
+  input.addEventListener('input', () => actions.setScale(image.id, input.value));
+  // 入力が確定したら、整えた値（範囲外の数を直したものなど）を欄に書き戻す
+  input.addEventListener('change', () => {
+    input.value = String(normalizeScale(input.value));
+    actions.setScale(image.id, input.value);
+  });
+  input.addEventListener('focus', () => actions.select(image.id));
+  return el('label', { class: 'scale-field' }, ['サイズ', input, '%']);
 }
 
 // 「前の画像の右に並べる」（横に結合のときは「下に」）のチェックボックス
@@ -86,6 +115,21 @@ function besideToggle(image: JoinImage, direction: Direction, actions: ImageList
   });
   checkbox.addEventListener('change', () => actions.setBesidePrevious(image.id, checkbox.checked));
   return el('label', { class: 'beside-toggle' }, [checkbox, text]);
+}
+
+// 一覧を作り直さずに、サイズの欄の数だけを変える（プレビューのハンドルで大きさを変えたとき）
+export function updateScaleField(list: HTMLOListElement, id: number, scale: number): void {
+  const input = list.querySelector<HTMLInputElement>(`input[data-scale-id="${id}"]`);
+  if (input) {
+    input.value = String(scale);
+  }
+}
+
+// プレビューで選んでいる画像の行に印を付ける（一覧を作り直さずに、行のクラスだけを変える）
+export function markSelected(list: HTMLOListElement, id: number | null): void {
+  for (const item of list.querySelectorAll('.image-item')) {
+    item.classList.toggle('is-selected', item.getAttribute('data-id') === String(id));
+  }
 }
 
 // 並べ替えたあと、動かした画像のボタンにフォーカスを戻す（一覧を作り直すとフォーカスが消えるため。

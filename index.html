@@ -88,8 +88,19 @@
       <h2 id="preview-heading"><span class="step" aria-hidden="true">3</span>結合した画像を保存する</h2>
       <p class="preview-note" id="preview-note"></p>
       <div class="preview-frame" id="preview-frame" hidden>
-        <canvas class="preview" id="preview" role="img" aria-label="結合した画像のプレビュー"></canvas>
+        <div class="preview-stage" id="preview-stage">
+          <canvas class="preview" id="preview" role="img" aria-label="結合した画像のプレビュー"></canvas>
+          <!-- 選んだ画像の枠と、大きさを変える四隅のハンドル（マウスと指で使う。キーボードでは一覧の「サイズ」の欄を使う） -->
+          <div class="selection" id="selection" hidden aria-hidden="true">
+            <span class="selection-label" id="selection-label"></span>
+            <span class="handle" data-x="-1" data-y="-1"></span>
+            <span class="handle" data-x="1" data-y="-1"></span>
+            <span class="handle" data-x="-1" data-y="1"></span>
+            <span class="handle" data-x="1" data-y="1"></span>
+          </div>
+        </div>
       </div>
+      <p class="hint preview-hint">プレビューの画像を押すと選べます。四隅の□をドラッグするか、一覧の「サイズ」に数を入れると、その画像だけ大きさを変えられます（10〜200%）。100% より大きくすると、ぼやけることがあります。</p>
       <p class="output-size" id="output-size"></p>
       <button type="button" class="primary-button" id="download-button" disabled>画像を保存</button>
       <p class="save-message" id="save-message" role="status"></p>

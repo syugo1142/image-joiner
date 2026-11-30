@@ -156,7 +156,8 @@ a {
 /* ---------- ボタン ---------- */
 /* iPhone の Safari は、ボタンや入力欄の角を最初から丸くするので、四角に戻す */
 button,
-.field input {
+.field input,
+.scale-field input {
   border-radius: 0;
 }
 
@@ -334,13 +335,43 @@ button:disabled {
   gap: 4px;
 }
 
+/* プレビューで選んでいる画像の行。左に青い線を引き、背景を少し青くする */
+.image-item.is-selected {
+  background: var(--hover-bg);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* 「サイズ [100] %」と「前の画像の右に並べる」を横に並べる（狭い画面では折り返す） */
+.image-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+/* 画像ごとのサイズ（%）の欄 */
+.scale-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.scale-field input {
+  width: 5em;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--control-border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
 /* 「前の画像の右に並べる」のチェックボックス。文の部分を押しても切り替わる（label で囲んでいる） */
 .beside-toggle {
   display: flex;
   align-items: center;
   gap: 8px;
-  /* 行の幅いっぱいには広げず、文の幅だけを押せるようにする */
-  justify-self: start;
   min-height: 32px;
   font-size: 0.875rem;
   cursor: pointer;
@@ -466,12 +497,90 @@ legend,
   background: var(--sunken);
 }
 
+/* Canvas と、選んだ画像の枠を重ねる台。枠は、この台を基準にした位置に置く */
+.preview-stage {
+  position: relative;
+}
+
 /* 縦横の比を保ったまま、枠の幅と画面の高さの 60% に収まるように縮めて見せる（保存するのは元の大きさ） */
 .preview {
   display: block;
   max-width: 100%;
   max-height: 60vh;
   margin: 0 auto;
+  /* 押すと画像を選べる */
+  cursor: pointer;
+}
+
+/* プレビューで選んでいる画像の枠。枠そのものは押せないようにして、押した位置が下の Canvas に届くようにする（ハンドルだけ押せる） */
+.selection {
+  position: absolute;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+}
+
+/* 枠の左上に出す倍率（例: 50%） */
+.selection-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+/* 四隅のハンドル。data-x・data-y（-1 か 1）で、どの角かを決める */
+.handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent);
+  background: var(--bg);
+  pointer-events: auto;
+  /* ドラッグ中に、画面がスクロールしたり拡大したりしないようにする（スマホ） */
+  touch-action: none;
+}
+
+/* 指で押しやすいように、見た目より広い範囲（まわり 10px）を押せるようにする */
+.handle::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+.handle[data-x="-1"] {
+  left: -8px;
+}
+
+.handle[data-x="1"] {
+  right: -8px;
+}
+
+.handle[data-y="-1"] {
+  top: -8px;
+}
+
+.handle[data-y="1"] {
+  bottom: -8px;
+}
+
+/* 左上と右下は斜め（＼）、右上と左下は斜め（／）の矢印にする */
+.handle[data-x="-1"][data-y="-1"],
+.handle[data-x="1"][data-y="1"] {
+  cursor: nwse-resize;
+}
+
+.handle[data-x="1"][data-y="-1"],
+.handle[data-x="-1"][data-y="1"] {
+  cursor: nesw-resize;
+}
+
+/* プレビューを出していないときは、使い方のヒントも隠す */
+.preview-frame[hidden] + .preview-hint {
+  display: none;
 }
 
 .output-size {
