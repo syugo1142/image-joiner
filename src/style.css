@@ -9,7 +9,7 @@
   --muted: #5c5c5c; /* 説明などの薄い文字 */
   --line: #d9d9d9; /* カードの枠・一覧の区切りの線 */
   --control-border: #767676; /* 入力欄・ボタン・選択肢・画像を落とす枠 */
-  --accent: #0a58ca; /* 青。目立たせる色はこれだけ。保存ボタン・リンク・選んでいるもの・フォーカスの枠・見出しの番号などに使う */
+  --accent: #0a58ca; /* 青。目立たせる色はこれだけ。保存ボタン・選んでいるもの・フォーカスの枠・見出しの番号などに使う */
   --accent-hover: #0847a3; /* 保存ボタンにマウスを載せたときの青 */
   --on-accent: #ffffff; /* 青の上に載せる文字 */
   --hover-bg: #f2f5fa; /* ボタン・選択肢・画像を落とす枠にマウスを載せたときと、一覧の選んでいる行 */
@@ -42,10 +42,6 @@ body {
   background: var(--bg);
 }
 
-a {
-  color: var(--accent);
-}
-
 /* キーボードで操作しているときのフォーカスの枠。消さずに、青ではっきり示す */
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -65,7 +61,7 @@ a {
   border: 0;
 }
 
-/* ---------- ヘッダー・フッター ---------- */
+/* ---------- ヘッダー ---------- */
 .app-header {
   max-width: 1100px;
   margin: 0 auto;
@@ -82,18 +78,6 @@ a {
 .lead {
   margin: 6px 0 0;
   color: var(--muted);
-}
-
-.app-footer {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 0 16px 40px;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.app-footer p {
-  margin: 4px 0;
 }
 
 /* ---------- 全体の並び ---------- */
