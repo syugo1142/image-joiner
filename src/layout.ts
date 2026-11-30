@@ -46,6 +46,47 @@ export function isTooLarge(width: number, height: number): boolean {
   return width > MAX_SIDE || height > MAX_SIDE || width * height > MAX_AREA;
 }
 
+// 結合後のサイズの指定。auto: 指定しない / width: 幅 / height: 高さ / long: 長辺（幅と高さの長いほう）
+export type OutputSizeMode = 'auto' | 'width' | 'height' | 'long';
+
+// 結合後の画像全体を、指定したサイズ（幅・高さ・長辺のどれか）に縮小・拡大する。
+// 画像の位置と大きさも、画像の間の余白も、同じ割合で変わる（でき上がった画像の大きさを変えるのと同じ）
+export function resizeLayout(layout: Layout, mode: OutputSizeMode, size: number): Layout {
+  if (mode === 'auto' || layout.placements.length === 0) {
+    return layout;
+  }
+  const current = lengthToResize(layout, mode);
+  const resize = (value: number) => Math.round((value * size) / current);
+  return {
+    width: Math.max(1, resize(layout.width)),
+    height: Math.max(1, resize(layout.height)),
+    // 1枚ずつ幅を四捨五入すると、となりの画像との間に 1px のすき間や重なりができるので、
+    // 画像の端の位置を四捨五入して、その差を幅・高さにする（shrinkLengths と同じ考え方）
+    placements: layout.placements.map((p) => {
+      const x = resize(p.x);
+      const y = resize(p.y);
+      return {
+        x,
+        y,
+        width: Math.max(1, resize(p.x + p.width) - x),
+        height: Math.max(1, resize(p.y + p.height) - y),
+      };
+    }),
+  };
+}
+
+// 指定したサイズに合わせる長さ（今の幅・高さ・長辺のどれか）
+function lengthToResize(layout: Layout, mode: OutputSizeMode): number {
+  if (mode === 'width') {
+    return layout.width;
+  }
+  if (mode === 'height') {
+    return layout.height;
+  }
+  // 長辺: 幅と高さの長いほう
+  return Math.max(layout.width, layout.height);
+}
+
 // 画像を、まとまりごとに分ける。先頭の画像と、besidePrevious でない画像が、新しいまとまりを始める
 function splitIntoGroups(items: LayoutItem[]): Size[][] {
   const groups: Size[][] = [];

@@ -2,7 +2,7 @@
 import { initFilePicker } from './filePicker.ts';
 import { focusMoveButton, focusRemoveButton, renderImageList } from './imageList.ts';
 import { loadImageFile, releaseImage, type JoinImage } from './images.ts';
-import { calculateLayout, isTooLarge } from './layout.ts';
+import { calculateLayout, isTooLarge, resizeLayout } from './layout.ts';
 import { canvasToBlob, downloadBlob, drawJoinedImage, outputFileName } from './render.ts';
 import { isSameSettings, loadSettings, saveSettings, type Settings } from './settings.ts';
 import { initSettingsForm } from './settingsForm.ts';
@@ -19,7 +19,7 @@ type App = {
 type AppElements = ReturnType<typeof findElements>;
 
 // 大きすぎて作れないときに、どうすればよいかを添える文
-const TOO_LARGE_HINT = '画像の数を減らすか、画像のサイズを「そろえる」にしてみてください。';
+const TOO_LARGE_HINT = '「結合後のサイズ」で小さいサイズを指定するか、画像の数を減らしてみてください。';
 
 export function initApp(): void {
   const app: App = {
@@ -160,7 +160,9 @@ function renderPreview(app: App): void {
     return;
   }
 
-  const layout = calculateLayout(app.images, app.settings);
+  // 配置を計算し、結合後のサイズが指定されていれば、全体をその大きさに縮小・拡大する
+  const { outputSizeMode, outputSize } = app.settings;
+  const layout = resizeLayout(calculateLayout(app.images, app.settings), outputSizeMode, outputSize);
   const sizeText = `${formatNumber(layout.width)} × ${formatNumber(layout.height)} px`;
   if (isTooLarge(layout.width, layout.height)) {
     showPreviewNote(app, `結合後のサイズが ${sizeText} になり、大きすぎて作れません。${TOO_LARGE_HINT}`);

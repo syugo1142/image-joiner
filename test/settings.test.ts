@@ -1,11 +1,48 @@
 // 設定を整える処理（src/settings.ts の normalizeSettings）のテスト。npm test で動かす
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_SETTINGS, MAX_GAP, normalizeSettings } from '../src/settings.ts';
+import { MAX_SIDE } from '../src/layout.ts';
+import { DEFAULT_SETTINGS, isSameSettings, MAX_GAP, normalizeSettings } from '../src/settings.ts';
 
 test('正しい値は、そのまま使う', () => {
-  const settings = { direction: 'horizontal', sizeMode: 'original', gap: 12, background: '#123abc', format: 'jpeg' };
+  const settings = {
+    direction: 'horizontal',
+    sizeMode: 'original',
+    outputSizeMode: 'width',
+    outputSize: 800,
+    gap: 12,
+    background: '#123abc',
+    format: 'jpeg',
+  };
   assert.deepEqual(normalizeSettings(settings), settings);
+});
+
+test('結合後のサイズを足す前に保存したデータは、結合後のサイズだけ初期値にする', () => {
+  const old = { direction: 'horizontal', sizeMode: 'original', gap: 12, background: '#123abc', format: 'jpeg' };
+  assert.deepEqual(normalizeSettings(old), { ...old, outputSizeMode: 'auto', outputSize: 1080 });
+});
+
+test('結合後のサイズの指定のしかたは、知らない値なら「指定しない」にする', () => {
+  assert.equal(normalizeSettings({ outputSizeMode: 'long' }).outputSizeMode, 'long');
+  assert.equal(normalizeSettings({ outputSizeMode: 'diagonal' }).outputSizeMode, 'auto');
+});
+
+test('結合後のサイズは 1 から上限までの整数にし、空欄や数でないものは初期値にする', () => {
+  const sizeOf = (outputSize: unknown) => normalizeSettings({ outputSize }).outputSize;
+  assert.equal(sizeOf('800'), 800);
+  assert.equal(sizeOf(12.6), 13);
+  assert.equal(sizeOf(0), 1);
+  assert.equal(sizeOf(-5), 1);
+  assert.equal(sizeOf(99999), MAX_SIDE);
+  assert.equal(sizeOf(''), DEFAULT_SETTINGS.outputSize);
+  assert.equal(sizeOf('abc'), DEFAULT_SETTINGS.outputSize);
+});
+
+test('設定が同じかどうかは、結合後のサイズの違いも見る（違えばプレビューを描き直す）', () => {
+  const base = { ...DEFAULT_SETTINGS };
+  assert.equal(isSameSettings(base, { ...base }), true);
+  assert.equal(isSameSettings(base, { ...base, outputSizeMode: 'width' }), false);
+  assert.equal(isSameSettings(base, { ...base, outputSize: 800 }), false);
 });
 
 test('オブジェクトでないもの（壊れた保存データなど）は、すべて初期値にする', () => {

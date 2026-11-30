@@ -1,12 +1,14 @@
-// つなげ方の設定（向き・大きさ・すき間・背景の色・保存する形式）の型と初期値、localStorage への保存
+// 結合方法の設定（向き・画像のサイズ・結合後のサイズ・余白・背景色・保存形式）の型と初期値、localStorage への保存
 // 画像そのものは保存しない（localStorage は容量が小さく、画像を入れるのに向いていないため）
-import type { Direction, SizeMode } from './layout.ts';
+import { MAX_SIDE, type Direction, type OutputSizeMode, type SizeMode } from './layout.ts';
 
 export type OutputFormat = 'png' | 'jpeg';
 
 export type Settings = {
   direction: Direction;
   sizeMode: SizeMode;
+  outputSizeMode: OutputSizeMode; // 結合後のサイズを、幅・高さ・長辺のどれで指定するか（auto は指定しない）
+  outputSize: number; // 結合後のサイズを指定するときの大きさ（px）
   gap: number; // 画像と画像の間のすき間（px）
   background: string; // 背景の色（#rrggbb）。すき間や、大きさが違う画像のまわりがこの色になる
   format: OutputFormat;
@@ -21,6 +23,8 @@ const STORAGE_KEY = 'image-joiner-settings-v1';
 export const DEFAULT_SETTINGS: Settings = {
   direction: 'vertical',
   sizeMode: 'fit',
+  outputSizeMode: 'auto',
+  outputSize: 1080,
   gap: 0,
   background: '#ffffff',
   format: 'png',
@@ -28,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const DIRECTIONS: readonly Direction[] = ['vertical', 'horizontal'];
 const SIZE_MODES: readonly SizeMode[] = ['fit', 'original'];
+const OUTPUT_SIZE_MODES: readonly OutputSizeMode[] = ['auto', 'width', 'height', 'long'];
 const FORMATS: readonly OutputFormat[] = ['png', 'jpeg'];
 
 // 外から来た値（保存してあったデータや、フォームの入力）を、正しい設定に整える
@@ -37,6 +42,8 @@ export function normalizeSettings(raw: unknown): Settings {
   return {
     direction: pickOne(value.direction, DIRECTIONS, DEFAULT_SETTINGS.direction),
     sizeMode: pickOne(value.sizeMode, SIZE_MODES, DEFAULT_SETTINGS.sizeMode),
+    outputSizeMode: pickOne(value.outputSizeMode, OUTPUT_SIZE_MODES, DEFAULT_SETTINGS.outputSizeMode),
+    outputSize: toOutputSize(value.outputSize),
     gap: toGap(value.gap),
     background: toColor(value.background),
     format: pickOne(value.format, FORMATS, DEFAULT_SETTINGS.format),
@@ -47,6 +54,8 @@ export function isSameSettings(a: Settings, b: Settings): boolean {
   return (
     a.direction === b.direction &&
     a.sizeMode === b.sizeMode &&
+    a.outputSizeMode === b.outputSizeMode &&
+    a.outputSize === b.outputSize &&
     a.gap === b.gap &&
     a.background === b.background &&
     a.format === b.format
@@ -91,6 +100,19 @@ function toGap(value: unknown): number {
     return DEFAULT_SETTINGS.gap;
   }
   return Math.min(MAX_GAP, Math.max(0, Math.round(n)));
+}
+
+// 結合後のサイズ（px）を 1〜MAX_SIDE の整数にする
+function toOutputSize(value: unknown): number {
+  // 空欄（入力し直している途中など）や、保存データにない（この設定を足す前に保存した）ときは初期値にする
+  if (value === '' || value === undefined || value === null) {
+    return DEFAULT_SETTINGS.outputSize;
+  }
+  const n = Number(value);
+  if (!Number.isFinite(n)) {
+    return DEFAULT_SETTINGS.outputSize;
+  }
+  return Math.min(MAX_SIDE, Math.max(1, Math.round(n)));
 }
 
 // 色を #rrggbb の小文字にする。その形でなければ初期値にする

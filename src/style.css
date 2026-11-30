@@ -415,6 +415,15 @@ legend,
   accent-color: var(--on-accent);
 }
 
+/* 結合後のサイズの px の欄とヒント。「指定しない」を選んでいるときは隠す（:has で、選んでいるラジオボタンを見る） */
+.resize-detail {
+  margin-top: 12px;
+}
+
+.settings:has(input[name="outputSizeMode"][value="auto"]:checked) .resize-detail {
+  display: none;
+}
+
 .field-row {
   display: flex;
   flex-wrap: wrap;

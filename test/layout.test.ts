@@ -1,7 +1,7 @@
 // 配置の計算（src/layout.ts）のテスト。npm test で動かす
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { calculateLayout, isTooLarge, MAX_AREA, MAX_SIDE, type LayoutOptions } from '../src/layout.ts';
+import { calculateLayout, isTooLarge, MAX_AREA, MAX_SIDE, resizeLayout, type LayoutOptions } from '../src/layout.ts';
 
 const verticalFit: LayoutOptions = { direction: 'vertical', sizeMode: 'fit', gap: 0 };
 
@@ -323,6 +323,84 @@ test('余白が広すぎて段を縮めきれなくても、画像は 1px 以上
     assert.ok(p.x >= 0 && p.y >= 0);
     assert.ok(p.x + p.width <= layout.width && p.y + p.height <= layout.height);
   }
+});
+
+// ---------- 結合後のサイズ（結合後の画像全体を縮小・拡大する） ----------
+
+// 1段目に 800 × 400、2段目に 460 × 370 と 340 × 370。結合後は 800 × 770
+const rowLayout = () =>
+  calculateLayout(
+    [
+      { width: 800, height: 400 },
+      { width: 460, height: 370 },
+      { width: 340, height: 370, besidePrevious: true },
+    ],
+    verticalFit,
+  );
+
+test('結合後のサイズ: 指定しないときは、そのまま', () => {
+  const layout = rowLayout();
+  assert.deepEqual(resizeLayout(layout, 'auto', 1080), layout);
+});
+
+test('結合後のサイズ: 幅を指定すると、全体を同じ割合で縮小・拡大する', () => {
+  assert.deepEqual(resizeLayout(rowLayout(), 'width', 1080), {
+    width: 1080,
+    height: 1040, // 770 × 1080 / 800 = 1039.5 → 1040
+    placements: [
+      { x: 0, y: 0, width: 1080, height: 540 },
+      { x: 0, y: 540, width: 621, height: 500 },
+      { x: 621, y: 540, width: 459, height: 500 },
+    ],
+  });
+});
+
+test('結合後のサイズ: 高さを指定すると、高さがその大きさになる', () => {
+  const layout = resizeLayout(rowLayout(), 'height', 385); // 770 の半分
+  assert.equal(layout.width, 400);
+  assert.equal(layout.height, 385);
+  assert.deepEqual(layout.placements[2], { x: 230, y: 200, width: 170, height: 185 });
+});
+
+test('結合後のサイズ: 長辺を指定すると、幅と高さの長いほうがその大きさになる', () => {
+  // 800 × 770 は横長なので、幅が長辺
+  const wide = resizeLayout(rowLayout(), 'long', 400);
+  assert.deepEqual([wide.width, wide.height], [400, 385]);
+  // 100 × 300 は縦長なので、高さが長辺
+  const tall = resizeLayout(calculateLayout([{ width: 100, height: 300 }], verticalFit), 'long', 600);
+  assert.deepEqual([tall.width, tall.height], [200, 600]);
+});
+
+test('結合後のサイズ: 画像の間の余白も、同じ割合で変わる', () => {
+  const square = { width: 100, height: 100 };
+  const layout = resizeLayout(calculateLayout([square, square], { ...verticalFit, gap: 20 }), 'width', 200);
+  // 100 × 220 を幅 200 にするので 2 倍。余白も 20 → 40
+  assert.equal(layout.height, 440);
+  const [first, second] = layout.placements;
+  assert.equal(second.y - (first.y + first.height), 40);
+});
+
+test('結合後のサイズ: 1枚ずつ四捨五入せず、となりの画像との間にすき間や重なりを作らない', () => {
+  const row = calculateLayout(
+    [
+      { width: 333, height: 100 },
+      { width: 333, height: 100, besidePrevious: true },
+      { width: 334, height: 100, besidePrevious: true },
+    ],
+    verticalFit,
+  );
+  const layout = resizeLayout(row, 'width', 500);
+  // 1枚ずつ半分にして四捨五入すると 167 + 167 + 167 = 501 になり、1px 重なる
+  assert.deepEqual(
+    layout.placements.map((p) => p.width),
+    [167, 166, 167],
+  );
+  layout.placements.slice(1).forEach((p, i) => {
+    const before = layout.placements[i];
+    assert.equal(p.x, before.x + before.width);
+  });
+  const last = layout.placements[2];
+  assert.equal(last.x + last.width, 500);
 });
 
 test('大きすぎるかどうか: 縦・横それぞれの上限と、面積の上限', () => {

@@ -46,6 +46,22 @@
             </div>
             <p class="hint">「そろえる」は、端がそろうように大きい画像を縮めます。拡大はしません。</p>
           </fieldset>
+          <fieldset>
+            <legend>結合後のサイズ</legend>
+            <div class="choices">
+              <label class="choice"><input type="radio" name="outputSizeMode" value="auto">指定しない</label>
+              <label class="choice"><input type="radio" name="outputSizeMode" value="width">幅を指定</label>
+              <label class="choice"><input type="radio" name="outputSizeMode" value="height">高さを指定</label>
+              <label class="choice"><input type="radio" name="outputSizeMode" value="long">長辺を指定</label>
+            </div>
+            <div class="resize-detail">
+              <div class="field">
+                <label for="output-size-input">サイズ（px）</label>
+                <input type="number" id="output-size-input" name="outputSize" min="1" max="32767" step="1" inputmode="numeric">
+              </div>
+              <p class="hint">結合した画像全体を、このサイズに縮小・拡大します。余白も同じ割合で変わります。拡大すると、ぼやけることがあります。</p>
+            </div>
+          </fieldset>
           <div class="field-row">
             <div class="field">
               <label for="gap">画像の間の余白（px）</label>
