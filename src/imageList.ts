@@ -2,7 +2,15 @@
 // 前の画像の隣に並べるチェックボックス（自動で並べるときだけ））を作る
 // 一覧は、画像を足したり並べ替えたりするたびに、全部作り直す
 import type { JoinImage } from './images.ts';
-import { DEFAULT_SCALE, MAX_SCALE, MIN_SCALE, normalizeScale, type Direction } from './layout.ts';
+import {
+  DEFAULT_SCALE,
+  isShrunk,
+  MAX_SCALE,
+  MIN_SCALE,
+  normalizeScale,
+  type Direction,
+  type Placement,
+} from './layout.ts';
 import type { Arrangement } from './settings.ts';
 import { el, formatNumber } from './util.ts';
 
@@ -52,14 +60,14 @@ function imageItem(
 ): HTMLLIElement {
   // 先頭の画像には、隣に並べる「前の画像」がないので出さない
   const showBesideToggle = index > 0 && options.arrangement === 'auto';
-  const size = `${formatNumber(image.width)} × ${formatNumber(image.height)}`;
   return el('li', { class: 'image-item', 'data-id': image.id }, [
     // ファイル名を横に書くので、画像の説明（alt）は空にする（読み上げで同じ名前を2回読ませないため）
     el('img', { class: 'thumb', src: image.url, alt: '', decoding: 'async' }),
     el('div', { class: 'image-body' }, [
       el('span', { class: 'image-name', text: image.name, title: image.name }),
       el('div', { class: 'image-controls' }, [
-        el('span', { class: 'image-size', text: size }),
+        // 作った時点では元の大きさだけを書く。結合後の大きさは、プレビューを描いたあとに showPlacedSizes で書き足す
+        el('span', { class: 'image-size', text: sizeText(image, null) }),
         el('div', { class: 'image-buttons' }, [
           el('button', {
             type: 'button',
@@ -147,6 +155,30 @@ function besideToggle(image: JoinImage, direction: Direction, actions: ImageList
   });
   checkbox.addEventListener('change', () => actions.setBesidePrevious(image.id, checkbox.checked));
   return el('label', { class: 'beside-toggle' }, [checkbox, text]);
+}
+
+// 各行の大きさの文を、結合後の画像の中で描く大きさに合わせる（プレビューを描くたびに app.ts が呼ぶ。
+// 一覧を作り直すと、打っているサイズの欄からフォーカスが消えるので、文だけを変える）。
+// placements は、プレビューに描いた配置（画像と同じ順番）。プレビューを描けていないときは null で、元の大きさだけを書く
+export function showPlacedSizes(list: HTMLOListElement, images: JoinImage[], placements: Placement[] | null): void {
+  images.forEach((image, index) => {
+    const size = list.querySelector(`[data-id="${image.id}"] .image-size`);
+    if (size) {
+      size.textContent = sizeText(image, placements?.[index] ?? null);
+    }
+  });
+}
+
+// 大きさの文。元の大きさと違う大きさで描くときは、矢印のあとに描く大きさも書き、縮むときは「（縮小）」を付ける
+// （「そろえる」で大きい画像が縮んだことに、色ではなく文字で気づけるように）。例: 800 × 400 → 400 × 200（縮小）
+function sizeText(image: JoinImage, placement: Placement | null): string {
+  const original = `${formatNumber(image.width)} × ${formatNumber(image.height)}`;
+  if (!placement || (placement.width === image.width && placement.height === image.height)) {
+    return original;
+  }
+  const placed = `${formatNumber(placement.width)} × ${formatNumber(placement.height)}`;
+  const note = isShrunk(image, placement) ? '（縮小）' : '';
+  return `${original} → ${placed}${note}`;
 }
 
 // 一覧を作り直さずに、サイズの欄の数だけを変える（プレビューのハンドルで大きさを変えたとき）

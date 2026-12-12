@@ -65,6 +65,12 @@ export function isTooLarge(width: number, height: number): boolean {
   return width > MAX_SIDE || height > MAX_SIDE || width * height > MAX_AREA;
 }
 
+// 画像を、元の大きさより小さく描くかどうか（幅か高さの片方でも小さければ、縮小とする）。
+// size は元の画像の大きさ、placement はその画像の配置（結合後のサイズに合わせたあとのもの。Canvas にはこの大きさで描く）
+export function isShrunk(size: Size, placement: Placement): boolean {
+  return placement.width < size.width || placement.height < size.height;
+}
+
 // 結合後のサイズの指定。auto: 指定しない / width: 幅 / height: 高さ / long: 長辺（幅と高さの長いほう）
 export type OutputSizeMode = 'auto' | 'width' | 'height' | 'long';
 

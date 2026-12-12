@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   calculateLayout,
+  isShrunk,
   isTooLarge,
   MAX_AREA,
   MAX_SCALE,
@@ -10,6 +11,7 @@ import {
   MIN_SCALE,
   normalizeScale,
   resizeLayout,
+  type Layout,
   type LayoutOptions,
 } from '../src/layout.ts';
 
@@ -520,4 +522,75 @@ test('大きすぎるかどうか: 縦・横それぞれの上限と、面積の
   assert.equal(isTooLarge(16384, 16384), false);
   assert.equal(isTooLarge(16384, 16385), true);
   assert.equal(16384 * 16384, MAX_AREA);
+});
+
+// 大きさの違う3枚（青 800 × 400・橙 400 × 600・緑 600 × 300）。「そろえる」でどれが縮むかを確かめる
+const threeImages = [
+  { width: 800, height: 400 },
+  { width: 400, height: 600 },
+  { width: 600, height: 300 },
+];
+
+test('3枚を縦・そろえる: いちばん狭い 400 に幅をそろえ、結合後のサイズは 400 × 1,000', () => {
+  assert.deepEqual(calculateLayout(threeImages, verticalFit), {
+    width: 400,
+    height: 1000,
+    placements: [
+      { x: 0, y: 0, width: 400, height: 200 },
+      { x: 0, y: 200, width: 400, height: 600 },
+      { x: 0, y: 800, width: 400, height: 200 },
+    ],
+  });
+});
+
+test('3枚を横・そろえる: いちばん低い 300 に高さをそろえ、結合後のサイズは 1,400 × 300', () => {
+  assert.deepEqual(calculateLayout(threeImages, { direction: 'horizontal', sizeMode: 'fit', gap: 0 }), {
+    width: 1400,
+    height: 300,
+    placements: [
+      { x: 0, y: 0, width: 600, height: 300 },
+      { x: 600, y: 0, width: 200, height: 300 },
+      { x: 800, y: 0, width: 600, height: 300 },
+    ],
+  });
+});
+
+test('3枚を横・そろえる・余白 20: 余白は画像の間の2か所だけに入り、結合後のサイズは 1,440 × 300', () => {
+  assert.deepEqual(calculateLayout(threeImages, { direction: 'horizontal', sizeMode: 'fit', gap: 20 }), {
+    width: 1440,
+    height: 300,
+    placements: [
+      { x: 0, y: 0, width: 600, height: 300 },
+      { x: 620, y: 0, width: 200, height: 300 },
+      { x: 840, y: 0, width: 600, height: 300 },
+    ],
+  });
+});
+
+test('縮小されるか: 3枚をそろえると、縦では青と緑が、横では青と橙が縮む', () => {
+  const shrunk = (layout: Layout) =>
+    layout.placements.map((placement, index) => isShrunk(threeImages[index], placement));
+  assert.deepEqual(shrunk(calculateLayout(threeImages, verticalFit)), [true, false, true]);
+  assert.deepEqual(
+    shrunk(calculateLayout(threeImages, { direction: 'horizontal', sizeMode: 'fit', gap: 0 })),
+    [true, true, false],
+  );
+});
+
+test('縮小されるか: 幅か高さの片方でも元より小さければ縮小で、同じ大きさや拡大は縮小ではない', () => {
+  const size = { width: 800, height: 400 };
+  assert.equal(isShrunk(size, { x: 0, y: 0, width: 800, height: 400 }), false);
+  assert.equal(isShrunk(size, { x: 0, y: 0, width: 1600, height: 800 }), false);
+  assert.equal(isShrunk(size, { x: 0, y: 0, width: 799, height: 400 }), true);
+  assert.equal(isShrunk(size, { x: 0, y: 0, width: 800, height: 399 }), true);
+  // 自由に置いて、幅だけ広げて高さを縮めたときも、縮小とする（高さの向きの細かさが失われるため）
+  assert.equal(isShrunk(size, { x: 0, y: 0, width: 1200, height: 300 }), true);
+});
+
+test('縮小されるか: 結合後のサイズで全体を縮めると、もとは縮まない画像も縮小になる', () => {
+  const layout = resizeLayout(calculateLayout(threeImages, verticalFit), 'width', 200);
+  assert.deepEqual(
+    layout.placements.map((placement, index) => isShrunk(threeImages[index], placement)),
+    [true, true, true],
+  );
 });

@@ -6,6 +6,7 @@ import {
   focusRemoveButton,
   markSelected,
   renderImageList,
+  showPlacedSizes,
   updateScaleField,
   type ScaleAxis,
 } from './imageList.ts';
@@ -13,6 +14,7 @@ import { loadImageFile, releaseImage, type JoinImage } from './images.ts';
 import {
   calculateLayout,
   DEFAULT_SCALE,
+  isShrunk,
   isTooLarge,
   normalizeScale,
   resizeLayout,
@@ -399,11 +401,20 @@ function renderPreview(app: App): void {
 
   app.dom.previewNote.hidden = true;
   app.dom.previewFrame.hidden = false;
-  app.dom.outputSize.textContent = `結合後のサイズ: ${sizeText}`;
+  app.dom.outputSize.textContent = `結合後のサイズ: ${sizeText}${shrinkNote(app.images, layout)}`;
   app.dom.downloadButton.disabled = false;
   app.layout = layout;
   app.outputRatio = layout.width / base.width;
+  // 一覧の大きさの文も、いま描いた配置に合わせる（表示と、描いた絵の大きさが食い違わないように、同じ配置を使う）
+  showPlacedSizes(app.dom.list, app.images, layout.placements);
   showSelection(app);
+}
+
+// 結合後のサイズの文に添える注意。縮小される画像があれば、その枚数を書く（「そろえる」などで画像が縮んだことに気づけるように）。
+// 縮小される画像がなければ空
+function shrinkNote(images: JoinImage[], layout: Layout): string {
+  const count = layout.placements.filter((placement, index) => isShrunk(images[index], placement)).length;
+  return count > 0 ? `（${count}枚の画像が縮小されます）` : '';
 }
 
 // 結合後のサイズで縮小・拡大する前の配置
@@ -437,6 +448,8 @@ function showPreviewNote(app: App, text: string): void {
   outputSize.textContent = '';
   downloadButton.disabled = true;
   app.layout = null;
+  // 描いていないので、一覧には元の大きさだけを書く
+  showPlacedSizes(app.dom.list, app.images, null);
   showSelection(app);
 }
 
