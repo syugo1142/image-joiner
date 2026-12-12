@@ -247,6 +247,17 @@ button:disabled {
   margin: 0;
 }
 
+/* 今選んでいる画像の枚数。一覧の見出しの代わりに、一覧のすぐ上に置く */
+.image-count {
+  margin: 12px 0 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.image-count:empty {
+  margin: 0;
+}
+
 /* 一覧。色の付いた箱を並べずに、線で区切る（箱の中に箱を作らない）。番号は CSS の counter で数える */
 .image-list {
   margin: 12px 0 0;

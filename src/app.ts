@@ -88,6 +88,7 @@ function findElements() {
   return {
     fileInput: byId('file-input', HTMLInputElement),
     message: byId('message', HTMLParagraphElement),
+    imageCount: byId('image-count', HTMLParagraphElement),
     list: byId('image-list', HTMLOListElement),
     clearButton: byId('clear-button', HTMLButtonElement),
     previewNote: byId('preview-note', HTMLParagraphElement),
@@ -376,10 +377,15 @@ function update(app: App): void {
   });
   markSelected(app.dom.list, app.selectedId);
   app.dom.clearButton.hidden = app.images.length === 0;
+  app.dom.imageCount.textContent = app.images.length > 0 ? `選んだ画像: ${app.images.length}枚` : '';
   renderPreview(app);
 }
 
 function renderPreview(app: App): void {
+  // 画像や設定が変わって、結合する画像が変わった。前の操作の知らせ（「3枚を追加しました。」「〇〇 を作りました。」など）は、
+  // 今の状態と合わなくなるので消す（知らせを出す操作は、描き直したあとに知らせを書く）
+  app.dom.message.textContent = '';
+  app.dom.saveMessage.textContent = '';
   if (app.images.length === 0) {
     showPreviewNote(app, '画像を選ぶと、ここにプレビューが表示されます。');
     return;

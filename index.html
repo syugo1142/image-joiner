@@ -23,6 +23,8 @@
           <span class="drop-sub">またはここにドラッグ＆ドロップ</span>
         </label>
         <p class="message" id="message" role="status"></p>
+        <!-- 今選んでいる画像の枚数（画像を足したり外したりするたびに app.ts が書き換える。0 枚のときは空） -->
+        <p class="image-count" id="image-count"></p>
         <ol class="image-list" id="image-list" role="list" aria-label="選んだ画像（結合する順）"></ol>
         <button type="button" class="text-button" id="clear-button" hidden>すべて外す</button>
       </section>
