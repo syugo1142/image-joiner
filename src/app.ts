@@ -22,7 +22,7 @@ import {
 } from './layout.ts';
 import { initPreviewEditor, type PreviewEditor } from './previewEditor.ts';
 import { canvasToBlob, downloadBlob, drawJoinedImage, outputFileName } from './render.ts';
-import { isSameSettings, loadSettings, saveSettings, type Settings } from './settings.ts';
+import { isSameSettings, loadSettings, saveSettings, type OutputFormat, type Settings } from './settings.ts';
 import { initSettingsForm } from './settingsForm.ts';
 import { byId, formatNumber } from './util.ts';
 
@@ -51,6 +51,12 @@ type AppElements = ReturnType<typeof findElements>;
 
 // 大きすぎて作れないときに、どうすればよいかを添える文
 const TOO_LARGE_HINT = '「結合後のサイズ」で小さいサイズを指定するか、画像の数を減らしてみてください。';
+
+// 保存ボタンの文。ボタンを見るだけで、どの形式で保存されるか分かるように、選んでいる保存形式を書く
+const SAVE_LABELS: Record<OutputFormat, string> = {
+  png: 'PNG で保存',
+  jpeg: 'JPEG で保存',
+};
 
 export function initApp(): void {
   const app: App = {
@@ -386,6 +392,8 @@ function renderPreview(app: App): void {
   // 今の状態と合わなくなるので消す（知らせを出す操作は、描き直したあとに知らせを書く）
   app.dom.message.textContent = '';
   app.dom.saveMessage.textContent = '';
+  // 保存ボタンの文を、選んでいる保存形式に合わせる（保存形式を変えたときも、ここを通る）
+  app.dom.downloadButton.textContent = SAVE_LABELS[app.settings.format];
   if (app.images.length === 0) {
     showPreviewNote(app, '画像を選ぶと、ここにプレビューが表示されます。');
     return;
@@ -463,7 +471,6 @@ function showPreviewNote(app: App, text: string): void {
 
 async function download(app: App): Promise<void> {
   const { canvas, downloadButton, saveMessage } = app.dom;
-  const label = downloadButton.textContent;
   // 大きな画像はファイルにするのに時間がかかるので、その間はボタンを押せなくする
   downloadButton.disabled = true;
   downloadButton.textContent = '画像を作っています…';
@@ -475,7 +482,7 @@ async function download(app: App): Promise<void> {
   } catch {
     saveMessage.textContent = '画像ファイルを作れませんでした。画像の数を減らして、もう一度試してください。';
   } finally {
-    downloadButton.textContent = label;
+    downloadButton.textContent = SAVE_LABELS[app.settings.format];
     // 保存している間にプレビューを描けなくなっていたら（画像をすべて外したときなど）、押せないままにする
     downloadButton.disabled = app.layout === null;
   }
