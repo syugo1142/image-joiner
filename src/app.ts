@@ -179,8 +179,8 @@ function changeSettings(app: App, settings: Settings): void {
   if (isSameSettings(app.settings, settings)) {
     return;
   }
-  // 向きが変わると、一覧のチェックボックスの文（前の画像の「右に」か「下に」か）も変わる。
-  // 配置が変わると、チェックボックスを出すかどうかと、サイズの欄（「サイズ」か、「幅」「高さ」か）が変わる
+  // 向きが変わると、一覧のチェックボックスの文（前の画像の「右に」か「下に」か）と、並べ替えのボタンの矢印（↑↓ か ←→ か）も変わる。
+  // 配置が変わると、チェックボックスを出すかどうかと、サイズの欄（「サイズ」か、「幅」「高さ」か）と、矢印が変わる
   const directionChanged = settings.direction !== app.settings.direction;
   const arrangementChanged = settings.arrangement !== app.settings.arrangement;
   app.settings = settings;

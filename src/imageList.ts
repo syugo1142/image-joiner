@@ -36,7 +36,8 @@ const SCALE_LABELS: Record<ScaleAxis, { text: string; spoken: string }> = {
 
 type ButtonAction = 'up' | 'down' | 'remove';
 
-// 一覧の作り方を決める設定。direction は、チェックボックスの文（前の画像の「右に」か「下に」か）を決めるために使う。
+// 一覧の作り方を決める設定。direction は、チェックボックスの文（前の画像の「右に」か「下に」か）と、
+// 並べ替えのボタンの矢印（↑↓ か ←→ か）を決めるために使う。
 // arrangement が「自由に置く」のときは、チェックボックスを出さず（段を作らないため）、サイズの欄を「幅」「高さ」の2つにする
 type ListOptions = { direction: Direction; arrangement: Arrangement };
 
@@ -60,6 +61,7 @@ function imageItem(
 ): HTMLLIElement {
   // 先頭の画像には、隣に並べる「前の画像」がないので出さない
   const showBesideToggle = index > 0 && options.arrangement === 'auto';
+  const arrows = moveArrows(options);
   return el('li', { class: 'image-item', 'data-id': image.id }, [
     // ファイル名を横に書くので、画像の説明（alt）は空にする（読み上げで同じ名前を2回読ませないため）
     el('img', { class: 'thumb', src: image.url, alt: '', decoding: 'async' }),
@@ -72,7 +74,7 @@ function imageItem(
           el('button', {
             type: 'button',
             class: 'small-button',
-            text: '↑',
+            text: arrows.up,
             'aria-label': `${image.name} を1つ前へ`,
             'data-action': 'up',
             disabled: index === 0,
@@ -81,7 +83,7 @@ function imageItem(
           el('button', {
             type: 'button',
             class: 'small-button',
-            text: '↓',
+            text: arrows.down,
             'aria-label': `${image.name} を1つ後ろへ`,
             'data-action': 'down',
             disabled: index === count - 1,
@@ -103,6 +105,16 @@ function imageItem(
       ]),
     ]),
   ]);
+}
+
+// 並べ替えのボタン（1つ前へ・1つ後ろへ）の矢印。横に結合するときは、結合後の画像の中で動く向き（前は左、後ろは右）に
+// 合わせて ← → にする。縦に結合するときと、自由に置くとき（↑↓ で重なりの上下を入れ替える）は ↑ ↓。
+// 読み上げの名前（「a.png を1つ前へ」）は、向きによらず同じ
+function moveArrows(options: ListOptions): { up: string; down: string } {
+  if (options.arrangement === 'auto' && options.direction === 'horizontal') {
+    return { up: '←', down: '→' };
+  }
+  return { up: '↑', down: '↓' };
 }
 
 // サイズ（%）の欄。自動で並べるときは「サイズ」の1つ、自由に置くときは「幅」「高さ」の2つ
