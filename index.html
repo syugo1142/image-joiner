@@ -93,7 +93,6 @@
               <label class="choice"><input type="radio" name="format" value="png">PNG</label>
               <label class="choice"><input type="radio" name="format" value="jpeg">JPEG</label>
             </div>
-            <p class="hint">PNG は画質が落ちません。JPEG は画質が少し落ちますが、写真ならファイルが小さくなることが多いです。</p>
           </fieldset>
         </form>
       </section>
@@ -123,7 +122,7 @@
         </div>
       </div>
       <p class="hint preview-hint auto-only">プレビューの画像を押すと選べます。四隅の□をドラッグするか、一覧の「サイズ」に数を入れると、その画像だけ大きさを変えられます（10〜200%）。100% より大きくすると、ぼやけることがあります。</p>
-      <p class="hint preview-hint free-only">プレビューの画像をドラッグすると動かせます。選んだ画像の四隅の□で大きさを、上下左右の辺の□で高さや幅だけを変えられます（辺の□を使うと、画像はゆがみます）。一覧の「幅」「高さ」に数を入れても変えられます（10〜200%）。重なったところは、一覧の下にある画像が上になります（↑↓で入れ替えられます）。キーボードでは、一覧の「幅」「高さ」の欄で画像を選んでから、プレビューの青い枠に移り、矢印キーで動かせます（Shift キーを押しながらだと 10px ずつ）。</p>
+      <p class="hint preview-hint free-only">画像はドラッグで動かせます。四隅の□で大きさ、辺の□で幅・高さだけを変えられます（辺を使うとゆがみます）。重なり順は一覧の↑↓で変えられます。キーボードでは、画像を選んでから矢印キーで動かせます（Shiftで10pxずつ）。</p>
       <p class="output-size" id="output-size"></p>
       <!-- 文は app.ts が、選んでいる保存形式に合わせて「PNG で保存」「JPEG で保存」に書き換える -->
       <button type="button" class="primary-button" id="download-button" disabled>画像を保存</button>
