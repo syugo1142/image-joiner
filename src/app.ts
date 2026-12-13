@@ -21,6 +21,7 @@ import {
   type Layout,
 } from './layout.ts';
 import { initPreviewEditor, type PreviewEditor } from './previewEditor.ts';
+import { putBack, type Removed } from './removal.ts';
 import { canvasToBlob, downloadBlob, drawJoinedImage, outputFileName } from './render.ts';
 import { isSameSettings, loadSettings, saveSettings, type OutputFormat, type Settings } from './settings.ts';
 import { initSettingsForm } from './settingsForm.ts';
@@ -31,6 +32,9 @@ type App = {
   settings: Settings; // 結合方法の設定
   layout: Layout | null; // 最後にプレビューに描いた配置（押した位置から、どの画像かを探すため）。描けていなければ null で、保存もできない
   selectedId: number | null; // プレビューで選んでいる画像（枠とハンドルを出す）。選んでいなければ null
+  // 直前に外した画像（「元に戻す」で戻せるように、URL を手放さずに取っておく）。戻せるものがなければ null。
+  // 知らせの文・「元に戻す」ボタンと食い違わないように、showMessage でまとめて変える
+  removal: Removal | null;
   resizeFrom: number; // ハンドルのドラッグを始めたときの倍率（%。自動で並べるとき）
   // 自由に置くとき、ドラッグ（動かす・大きさを変える）を始めたときの、選んでいる画像の位置と倍率（box）と、
   // そのときの outputRatio。自動で並べるときは null
@@ -44,6 +48,13 @@ type App = {
   renderFrame: number; // 予約している描き直し（requestAnimationFrame の番号）。予約がなければ 0
   dom: AppElements;
   editor: PreviewEditor;
+};
+
+// 外した画像を、「元に戻す」で戻せるように取っておいたもの（直前に外した1回分だけ）
+type Removal = {
+  removed: Removed<JoinImage>[]; // 外した画像と、外す前の位置（位置の小さい順）
+  selectedId: number | null; // 外した画像のうち、外す前にプレビューで選んでいた画像。選んでいなければ null
+  label: string; // 「元に戻す」ボタンの読み上げの名前。どの画像を戻すのか分かるようにする（「a.png を元に戻す」など）
 };
 
 // index.html の要素（findElements が返すものの型）
@@ -64,6 +75,7 @@ export function initApp(): void {
     settings: loadSettings(),
     layout: null,
     selectedId: null,
+    removal: null,
     resizeFrom: DEFAULT_SCALE,
     dragFrom: null,
     resizeHandle: { signX: 1, signY: 1 },
@@ -86,6 +98,7 @@ export function initApp(): void {
   initFilePicker((files) => addFiles(app, files));
   initSettingsForm(app.settings, (settings) => changeSettings(app, settings));
   app.dom.clearButton.addEventListener('click', () => clearImages(app));
+  app.dom.undoButton.addEventListener('click', () => undoRemoval(app));
   app.dom.downloadButton.addEventListener('click', () => download(app));
   update(app);
 }
@@ -94,6 +107,7 @@ function findElements() {
   return {
     fileInput: byId('file-input', HTMLInputElement),
     message: byId('message', HTMLParagraphElement),
+    undoButton: byId('undo-button', HTMLButtonElement),
     imageCount: byId('image-count', HTMLParagraphElement),
     list: byId('image-list', HTMLOListElement),
     clearButton: byId('clear-button', HTMLButtonElement),
@@ -106,10 +120,11 @@ function findElements() {
   };
 }
 
-// ---------- 画像の追加・並べ替え・外す ----------
+// ---------- 画像の追加・並べ替え・外す・元に戻す ----------
 
 async function addFiles(app: App, files: File[]): Promise<void> {
-  app.dom.message.textContent = `${files.length}件のファイルを読み込んでいます…`;
+  // 足し始めたら、外した画像はもう戻せない（知らせを書き換えるので、「元に戻す」ボタンも消える）
+  showMessage(app, `${files.length}件のファイルを読み込んでいます…`);
   // すべて同時に読み込む。allSettled は成功も失敗も全部待つので、1つが失敗しても、ほかは追加できる
   const results = await Promise.allSettled(files.map(loadImageFile));
   const failedNames: string[] = [];
@@ -121,7 +136,7 @@ async function addFiles(app: App, files: File[]): Promise<void> {
     }
   });
   update(app);
-  app.dom.message.textContent = addResultMessage(results.length - failedNames.length, failedNames);
+  showMessage(app, addResultMessage(results.length - failedNames.length, failedNames));
 }
 
 function addResultMessage(addedCount: number, failedNames: string[]): string {
@@ -151,25 +166,72 @@ function removeImage(app: App, id: number): void {
   if (index === -1) {
     return;
   }
-  releaseImage(app.images[index]);
-  app.images.splice(index, 1);
-  if (app.selectedId === id) {
+  const [image] = app.images.splice(index, 1);
+  const wasSelected = app.selectedId === id;
+  if (wasSelected) {
     app.selectedId = null;
   }
   update(app);
-  // 外した行の次（なければ前）の「外す」ボタンへフォーカスを移す。画像がなくなったら、画像を選ぶ欄へ
+  // 外した画像は、すぐには手放さずに取っておき、「元に戻す」ボタンを出す
+  // （描き直すと知らせが消えるので、描き直したあとに書く。足したときの知らせと同じ）
+  showMessage(app, `${image.name} を外しました。`, {
+    removed: [{ item: image, index }],
+    selectedId: wasSelected ? id : null,
+    label: `${image.name} を元に戻す`,
+  });
+  // 外した行の次（なければ前）の「外す」ボタンへフォーカスを移す。画像がなくなったら、画像を選ぶ欄へ。
+  // 「元に戻す」ボタンには移さない（続けて外したい人のじゃまをしないように）
   if (!focusRemoveButton(app.dom.list, index)) {
     app.dom.fileInput.focus();
   }
 }
 
 function clearImages(app: App): void {
-  app.images.forEach(releaseImage);
+  const removal: Removal = {
+    removed: app.images.map((item, index) => ({ item, index })),
+    selectedId: app.selectedId,
+    label: 'すべての画像を元に戻す',
+  };
   app.images = [];
   app.selectedId = null;
   update(app);
-  app.dom.message.textContent = 'すべての画像を外しました。';
+  showMessage(app, 'すべての画像を外しました。', removal);
   app.dom.fileInput.focus();
+}
+
+// 「元に戻す」: 直前に外した画像を、外す前の位置に戻す。倍率・前の画像の右に並べるの印・自由に置くときの位置と大きさは、
+// 画像のデータ（JoinImage）が持っているので、一緒に戻る（設定は外しても変わらないので、戻さない）。
+// 外す前に選んでいた画像なら選び直し、選んでいなかったなら、今の選択のままにする
+function undoRemoval(app: App): void {
+  const removal = app.removal;
+  if (!removal) {
+    return;
+  }
+  // 描き直す前に、取っておくのをやめる（描き直すと showMessage が、取っておいた画像の URL を手放すため。
+  // 戻した画像の URL は、手放すと一覧の小さな画像が出なくなる）
+  app.removal = null;
+  app.images = putBack(app.images, removal.removed);
+  if (removal.selectedId !== null) {
+    app.selectedId = removal.selectedId;
+  }
+  update(app);
+  // 押した「元に戻す」ボタンは消えるので、フォーカスが行き場をなくさないように、戻した画像の「外す」ボタンへ移す
+  // （すべて外したのを戻したときは、先頭の画像。removed は位置の小さい順）
+  focusRemoveButton(app.dom.list, removal.removed[0].index);
+}
+
+// 「1 画像を選ぶ」の知らせを書く。removal を渡すと、「元に戻す」ボタンも出して、外した画像を取っておく。
+// 前に取っておいた画像は、ここで URL を手放して戻せなくする（知らせが変わったら、前の「元に戻す」は出さないため。
+// 外した画像を戻したときは、undoRemoval が先に取っておくのをやめているので、戻した画像の URL は手放さない）。
+// 知らせの文・ボタン・取っておいた画像は、いつもこの関数でまとめて変えるので、食い違わない
+function showMessage(app: App, text: string, removal: Removal | null = null): void {
+  app.removal?.removed.forEach(({ item }) => releaseImage(item));
+  app.removal = removal;
+  app.dom.message.textContent = text;
+  app.dom.undoButton.hidden = removal === null;
+  if (removal) {
+    app.dom.undoButton.setAttribute('aria-label', removal.label);
+  }
 }
 
 // ---------- 設定 ----------
@@ -388,9 +450,10 @@ function update(app: App): void {
 }
 
 function renderPreview(app: App): void {
-  // 画像や設定が変わって、結合する画像が変わった。前の操作の知らせ（「3枚を追加しました。」「〇〇 を作りました。」など）は、
-  // 今の状態と合わなくなるので消す（知らせを出す操作は、描き直したあとに知らせを書く）
-  app.dom.message.textContent = '';
+  // 画像や設定が変わって、結合する画像が変わった。前の操作の知らせ（「3枚を追加しました。」「a.png を外しました。」
+  // 「〇〇 を作りました。」など）は、今の状態と合わなくなるので消す（知らせを出す操作は、描き直したあとに知らせを書く）。
+  // 外した画像の「元に戻す」も、ここで使えなくして URL を手放す（並べ替えなどのあとに戻すと、外す前の位置の意味が変わるため）
+  showMessage(app, '');
   app.dom.saveMessage.textContent = '';
   // 保存ボタンの文を、選んでいる保存形式に合わせる（保存形式を変えたときも、ここを通る）
   app.dom.downloadButton.textContent = SAVE_LABELS[app.settings.format];

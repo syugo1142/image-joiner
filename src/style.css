@@ -238,13 +238,26 @@ button:disabled {
   font-size: 0.875rem;
 }
 
-.message {
+/* 知らせの行。知らせの文と「元に戻す」ボタン（画像を外した直後だけ出す）を横に並べ、
+   文が長いとき（長いファイル名など）や狭い画面では、ボタンを下に回す */
+.message-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
   margin: 12px 0 0;
-  color: var(--muted);
 }
 
-.message:empty {
+/* 知らせがないときは場所を取らない（最初に開いたときのレイアウトを変えない） */
+.message-row:has(.message:empty) {
   margin: 0;
+}
+
+/* 長いファイル名も、はみ出さずに途中で折り返す */
+.message {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 /* 今選んでいる画像の枚数。一覧の見出しの代わりに、一覧のすぐ上に置く */

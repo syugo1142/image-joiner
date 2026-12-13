@@ -35,6 +35,6 @@ npm run dev       # 開発用サーバーを起動する（http://localhost:5173
 npm run build     # デプロイするファイルを dist/ に作る
 npm run preview   # 作った dist/ を手元で開く（http://localhost:4173/）
 npm run typecheck # 型の間違いがないか確かめる
-npm test          # 配置の計算と設定の読み込みを自動でテストする（test/）
+npm test          # 配置の計算・設定の読み込み・外した画像を戻す位置を自動でテストする（test/）
 ```
 main に push すると、GitHub Actions が型チェックとテストを行い、ビルドして GitHub Pages にデプロイします。

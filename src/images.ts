@@ -53,7 +53,8 @@ export async function loadImageFile(file: File): Promise<JoinImage> {
   }
 }
 
-// 外した画像の URL を手放す（手放さないと、ページを閉じるまでファイルの中身がメモリに残る）
+// 外した画像の URL を手放す。外してすぐではなく、「元に戻す」で戻せなくなったときに app.ts が呼ぶ
+// （手放さないと、ページを閉じるまでファイルの中身がメモリに残る。手放した URL は、もう一覧の小さな画像に使えない）
 export function releaseImage(image: JoinImage): void {
   URL.revokeObjectURL(image.url);
 }

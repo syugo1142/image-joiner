@@ -22,7 +22,12 @@
           <span class="drop-main">画像を選択</span>
           <span class="drop-sub">またはここにドラッグ＆ドロップ</span>
         </label>
-        <p class="message" id="message" role="status"></p>
+        <!-- 知らせ（足した・外したなど）と、画像を外した直後だけ出す「元に戻す」ボタン（app.ts の showMessage がまとめて書き換える）。
+             読み上げで知らせるのは文だけにしたいので、ボタンは role="status" の外に置く -->
+        <div class="message-row">
+          <p class="message" id="message" role="status"></p>
+          <button type="button" class="small-button" id="undo-button" hidden>元に戻す</button>
+        </div>
         <!-- 今選んでいる画像の枚数（画像を足したり外したりするたびに app.ts が書き換える。0 枚のときは空） -->
         <p class="image-count" id="image-count"></p>
         <ol class="image-list" id="image-list" role="list" aria-label="選んだ画像（結合する順）"></ol>
