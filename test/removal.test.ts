@@ -1,4 +1,4 @@
-// 外した画像を、外す前の位置に戻す計算（src/removal.ts の putBack）のテスト。npm test で動かす
+// 外した画像を、外す前の位置に戻す計算（src/removal.ts の putBack）のテスト。npm test で実行する
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { putBack } from '../src/removal.ts';

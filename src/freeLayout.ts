@@ -1,8 +1,8 @@
-// 配置で「自由に置く」を選んだときの計算。画像ごとに覚えている位置と倍率（FreeBox）から、結合後のサイズと、
+// 配置で「自由に置く」を選んだときの計算。画像ごとに保持している位置と倍率（FreeBox）から、結合後のサイズと、
 // それぞれの画像を置く位置・大きさを出す。layout.ts と同じく、画面（DOM）や Canvas を使わない計算だけのファイル
 //
-// 結合後の画像（台紙）は、すべての画像がちょうど入る大きさにする（はみ出して切れる部分も、余計な余白も作らない）。
-// そのため、位置は「台紙の左上から」ではなく画像どうしの位置関係として持ち、いちばん左・いちばん上の画像が台紙の端に来るようにずらす。
+// 結合後の画像は、すべての画像がちょうど入るサイズにする（はみ出して切れる部分も、余計な余白も作らない）。
+// そのため、位置は「結合後の画像の左上から」ではなく画像どうしの相対位置として持ち、いちばん左・いちばん上の画像が結合後の画像の端に来るようにずらす。
 // 重なったところは、あとの画像（一覧の下にある画像）が上になる（render.ts が一覧の順に描くため）
 import { DEFAULT_SCALE, MAX_SCALE, MIN_SCALE, normalizeScale, type Layout, type Placement } from './layout.ts';
 
@@ -40,8 +40,8 @@ export function boxesFromLayout(scaled: Layout, unscaled: Layout, scales: number
   }));
 }
 
-// 自由に置いているときに足した画像の位置。今ある画像のいちばん下に、左端をそろえて置く。
-// 台紙より幅の広い画像は、台紙の幅まで縮める（拡大はしない。「そろえる」と同じ考え）。倍率は 100%
+// 自由に置いているときに追加した画像の位置。今ある画像のいちばん下に、左端をそろえて置く。
+// 結合後の画像より幅の広い画像は、その幅まで縮める（拡大はしない。「そろえる」と同じ考え）。倍率は 100%
 export function appendBox(boxes: FreeBox[], image: Size): FreeBox {
   if (boxes.length === 0) {
     return { x: 0, y: 0, width: image.width, height: image.height, scaleX: DEFAULT_SCALE, scaleY: DEFAULT_SCALE };
@@ -55,7 +55,7 @@ export function appendBox(boxes: FreeBox[], image: Size): FreeBox {
 // ハンドルで大きさを変えたときの位置と倍率。start はドラッグを始めたときの位置と倍率、
 // ratio はドラッグを始めたときの大きさを 1 とした大きさの割合（0.5 なら半分）。
 // signX・signY はどのハンドルか。右・下なら 1、左・上なら -1、辺の真ん中のハンドルでは動かない向きが 0
-// （上下の辺は signX が 0、左右の辺は signY が 0）。ドラッグしている角や辺の反対側は動かさない（パワーポイントと同じ）
+// （上下の辺は signX が 0、左右の辺は signY が 0）。ドラッグしている角や辺の反対側は動かさない（PowerPoint と同じ）
 export function resizeFreeBox(start: FreeBox, ratio: number, signX: number, signY: number): FreeBox {
   const scales = resizedScales(start, ratio, signX, signY);
   const before = scaledSize(start);
@@ -71,7 +71,7 @@ export function resizeFreeBox(start: FreeBox, ratio: number, signX: number, sign
 // ハンドルで変えたあとの倍率。角なら幅と高さを同じ割合で（形を保つ）、上下の辺なら高さだけ、左右の辺なら幅だけ変える
 function resizedScales(start: FreeBox, ratio: number, signX: number, signY: number): { scaleX: number; scaleY: number } {
   if (signX !== 0 && signY !== 0) {
-    // 角: 幅か高さのどちらかが範囲（10〜200%）の端に着いたら、そこで止める（片方だけ止まると、形が変わってしまうため）
+    // 角: 幅か高さのどちらかが範囲（10〜200%）の端に達したら、そこで止める（片方だけ止まると、形が変わってしまうため）
     const min = Math.max(MIN_SCALE / start.scaleX, MIN_SCALE / start.scaleY);
     const max = Math.min(MAX_SCALE / start.scaleX, MAX_SCALE / start.scaleY);
     const clamped = Math.min(max, Math.max(min, ratio));

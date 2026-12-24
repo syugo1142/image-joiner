@@ -1,4 +1,4 @@
-// 設定のフォーム。最初に今の設定を欄に入れ、欄が変わるたびに、新しい設定を onChange に渡す
+// 設定のフォーム。最初に今の設定を入力欄に設定し、欄が変わるたびに、新しい設定を onChange に渡す
 import { normalizeSettings, type Settings } from './settings.ts';
 import { byId } from './util.ts';
 
@@ -6,15 +6,15 @@ export function initSettingsForm(initial: Settings, onChange: (settings: Setting
   const form = byId('settings-form', HTMLFormElement);
   writeForm(form, initial);
 
-  // input は文字を打つたび・選ぶたびに起きる（プレビューをすぐ変えるため）
+  // input は文字を入力するたび・選択するたびに発生する（プレビューをすぐ変えるため）
   form.addEventListener('input', () => onChange(readForm(form)));
-  // change は入力が確定したとき（欄から出たときなど）に起きる。整えた値（範囲外の数を直したものなど）を欄に書き戻す
+  // change は入力が確定したとき（フォーカスが外れたときなど）に発生する。正規化した値（範囲外の数値を直したものなど）を欄に書き戻す
   form.addEventListener('change', () => {
     const settings = readForm(form);
     writeForm(form, settings);
     onChange(settings);
   });
-  // 数の欄で Enter を押したときに、フォームが送信されてページが読み直されないようにする
+  // 数値の欄で Enter を押したときに、フォームが送信されてページが再読み込みされないようにする
   form.addEventListener('submit', (event) => event.preventDefault());
 }
 
@@ -35,7 +35,7 @@ function writeForm(form: HTMLFormElement, settings: Settings): void {
   setField(form, 'format', settings.format);
 }
 
-// name の欄に値を入れる。ラジオボタンのまとまり（RadioNodeList）は、value を入れると、その値のボタンが選ばれる
+// name の欄に値を設定する。ラジオボタンのグループ（RadioNodeList）は、value を設定すると、その値のボタンが選択される
 function setField(form: HTMLFormElement, name: string, value: string): void {
   const field = form.elements.namedItem(name);
   if (!(field instanceof RadioNodeList || field instanceof HTMLInputElement)) {

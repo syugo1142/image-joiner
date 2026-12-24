@@ -3,9 +3,9 @@ import type { FreeBox } from './freeLayout.ts';
 import { DEFAULT_SCALE } from './layout.ts';
 
 export type JoinImage = {
-  id: number; // 並べ替えや外すときに、どの画像かを見分ける番号
+  id: number; // 並べ替えや外すときに、どの画像かを見分ける ID
   name: string; // ファイル名（一覧に表示する）
-  url: string; // ファイルを指す一時的な URL（一覧の小さな画像と、Canvas に描く画像の読み込みに使う）
+  url: string; // ファイルを指す一時的な URL（一覧のサムネイルと、Canvas に描く画像の読み込みに使う）
   element: HTMLImageElement; // 読み込んだ画像。Canvas に描くときに使う
   width: number; // 画像の幅（px）
   height: number; // 画像の高さ（px）
@@ -21,7 +21,7 @@ export type JoinImage = {
   freeBox: FreeBox | null;
 };
 
-// 次に読み込む画像に付ける番号
+// 次に読み込む画像に付ける ID
 let nextId = 1;
 
 // ファイルを画像として読み込む。画像でないファイルや、ブラウザが対応していない形式なら失敗する
@@ -53,13 +53,13 @@ export async function loadImageFile(file: File): Promise<JoinImage> {
   }
 }
 
-// 外した画像の URL を手放す。外してすぐではなく、「元に戻す」で戻せなくなったときに app.ts が呼ぶ
-// （手放さないと、ページを閉じるまでファイルの中身がメモリに残る。手放した URL は、もう一覧の小さな画像に使えない）
+// 外した画像の URL を解放する。外してすぐではなく、「元に戻す」で戻せなくなったときに app.ts が呼ぶ
+// （解放しないと、ページを閉じるまでファイルの中身がメモリに残る。解放した URL は、もう一覧のサムネイルに使えない）
 export function releaseImage(image: JoinImage): void {
   URL.revokeObjectURL(image.url);
 }
 
-// <img> に URL を入れ、読み込みが終わるのを待つ
+// <img> の src に URL を設定し、読み込みが終わるのを待つ
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();

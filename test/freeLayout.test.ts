@@ -1,4 +1,4 @@
-// 配置で「自由に置く」を選んだときの計算（src/freeLayout.ts）のテスト。npm test で動かす
+// 配置で「自由に置く」を選んだときの計算（src/freeLayout.ts）のテスト。npm test で実行する
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { appendBox, boxesFromLayout, calculateFreeLayout, resizeFreeBox, type FreeBox } from '../src/freeLayout.ts';
@@ -13,7 +13,7 @@ test('画像がないときは、大きさ 0 で何も置かない', () => {
   assert.deepEqual(calculateFreeLayout([]), { width: 0, height: 0, placements: [] });
 });
 
-test('台紙は、すべての画像がちょうど入る大きさにし、いちばん左・上の画像を台紙の端に置く', () => {
+test('結合後の画像は、すべての画像がちょうど入るサイズにし、いちばん左・上の画像を端に置く', () => {
   const layout = calculateFreeLayout([box(50, 30, 100, 100), box(200, 80, 60, 40)]);
   assert.deepEqual(layout, {
     width: 210, // 50 から 260 まで
@@ -25,7 +25,7 @@ test('台紙は、すべての画像がちょうど入る大きさにし、い�
   });
 });
 
-test('左や上へ動かして位置がマイナスになっても、台紙が広がり、画像は切れない', () => {
+test('左や上へ動かして位置がマイナスになっても、結合後の画像が広がり、画像は切れない', () => {
   const layout = calculateFreeLayout([box(0, 0, 100, 100), box(-40, -20, 50, 50)]);
   assert.deepEqual(layout, {
     width: 140,
@@ -79,24 +79,24 @@ test('切り替え: 自動の並びから作った位置は、自動の並びと
   }
 });
 
-test('足した画像: 今ある画像のいちばん下に、左端をそろえて、倍率 100% で置く', () => {
+test('追加した画像: 今ある画像のいちばん下に、左端をそろえて、倍率 100% で置く', () => {
   const boxes = [box(20, 0, 300, 100), box(100, 150, 50, 50)];
   assert.deepEqual(appendBox(boxes, { width: 200, height: 80 }), box(20, 200, 200, 80));
 });
 
-test('足した画像: 台紙より幅が広ければ台紙の幅まで縮め、狭ければ拡大しない', () => {
+test('追加した画像: 結合後の画像より幅が広ければその幅まで縮め、狭ければ拡大しない', () => {
   const boxes = [box(0, 0, 300, 100)];
   assert.deepEqual(appendBox(boxes, { width: 600, height: 401 }), box(0, 100, 300, 201));
   assert.deepEqual(appendBox(boxes, { width: 100, height: 100 }), box(0, 100, 100, 100));
 });
 
-test('足した画像: 台紙の幅や下の端は、倍率を掛けた大きさで決める', () => {
+test('追加した画像: 結合後の画像の幅や下端は、倍率を掛けた大きさで決める', () => {
   // 400 × 200 を、幅 50%・高さ 100% にして 200 × 200
   const boxes = [box(0, 0, 400, 200, 50, 100)];
   assert.deepEqual(appendBox(boxes, { width: 400, height: 400 }), box(0, 200, 200, 200));
 });
 
-test('足した画像: 1枚目は、元の大きさで左上に置く', () => {
+test('追加した画像: 1枚目は、元の大きさで左上に置く', () => {
   assert.deepEqual(appendBox([], { width: 640, height: 480 }), box(0, 0, 640, 480));
 });
 
@@ -126,7 +126,7 @@ test('角: 幅と高さの倍率が違う（ゆがめた）画像は、ゆがみ
   assert.deepEqual(resizeFreeBox(box(0, 0, 200, 100, 50, 100), 1.5, 1, 1), box(0, 0, 200, 100, 75, 150));
 });
 
-test('角: 幅か高さが範囲（10〜200%）の端に着いたら、形を変えずにそこで止める', () => {
+test('角: 幅か高さが範囲（10〜200%）の端に達したら、形を変えずにそこで止める', () => {
   // 幅が 150% から 200% までしか広げられないので、高さも同じ割合（4/3 倍）で止まる
   assert.deepEqual(resizeFreeBox(box(0, 0, 100, 100, 150, 50), 2, 1, 1), box(0, 0, 100, 100, 200, 67));
   // 幅が 20% から 10% までしか縮められないので、高さも半分で止まる
@@ -151,6 +151,6 @@ test('左右の辺: 幅だけを変え（高さと上下の位置は変えない
 
 test('辺: 倍率は 10〜200% の範囲で止める', () => {
   assert.deepEqual(resizeFreeBox(box(0, 0, 100, 100, 100, 150), 2, 0, 1), box(0, 0, 100, 100, 100, 200));
-  // 反対の辺より向こうまで押しても、10% で止まる
+  // 反対の辺より向こうまでドラッグしても、10% で止まる
   assert.deepEqual(resizeFreeBox(box(0, 0, 100, 100), -1, 1, 0), box(0, 0, 100, 100, 10, 100));
 });

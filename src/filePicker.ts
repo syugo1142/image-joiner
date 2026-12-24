@@ -14,19 +14,19 @@ export function initFilePicker(onFiles: (files: File[]) => void): void {
     }
   });
 
-  // ページのどこにファイルを落としても受け取る
+  // ページのどこにファイルをドロップしても受け取る
   // （受け取らないと、ブラウザがその画像を開いてしまい、作業中の画面が消えるため）
   document.addEventListener('dragover', (event) => {
     if (!hasFiles(event)) {
       return;
     }
-    // 初期の動き（落とせない）を止めると、ここに落とせるようになる
+    // デフォルトの動作（ドロップ不可）を止めると、ここにドロップできるようになる
     event.preventDefault();
     dropZone.classList.add('is-dragging');
   });
 
   document.addEventListener('dragleave', (event) => {
-    // ページの外に出たとき（行き先 relatedTarget が null）だけ、目印を消す
+    // ページの外に出たとき（移動先の relatedTarget が null）だけ、ハイライトを消す
     if (event.relatedTarget === null) {
       dropZone.classList.remove('is-dragging');
     }

@@ -1,6 +1,6 @@
-// 選んだ画像の一覧（小さな画像・ファイル名・大きさと、並べ替え・外すボタン、サイズ（%）の欄、
+// 選んだ画像の一覧（サムネイル・ファイル名・サイズと、並べ替え・外すボタン、サイズ（%）の欄、
 // 前の画像の隣に並べるチェックボックス（自動で並べるときだけ））を作る
-// 一覧は、画像を足したり並べ替えたりするたびに、全部作り直す
+// 一覧は、画像を追加したり並べ替えたりするたびに、全部作り直す
 import type { JoinImage } from './images.ts';
 import {
   DEFAULT_SCALE,
@@ -23,11 +23,11 @@ type ImageListActions = {
   move: (id: number, step: -1 | 1) => void; // step: -1 で1つ前へ、1 で1つ後ろへ
   remove: (id: number) => void;
   setBesidePrevious: (id: number, beside: boolean) => void; // 前の画像の隣に並べるかを変える
-  setScale: (id: number, axis: ScaleAxis, value: string) => void; // サイズの欄に入れた値（文字のまま渡す。整えるのは app.ts）
+  setScale: (id: number, axis: ScaleAxis, value: string) => void; // サイズの欄に入力した値（文字列のまま渡す。正規化するのは app.ts）
   select: (id: number) => void; // サイズの欄にフォーカスが来たら、その画像をプレビューでも選ぶ
 };
 
-// サイズの欄の、見える名前と、読み上げで画像の名前のあとに続ける言葉
+// サイズの欄の表示ラベルと、aria-label で画像の名前のあとに続ける言葉
 const SCALE_LABELS: Record<ScaleAxis, { text: string; spoken: string }> = {
   both: { text: 'サイズ', spoken: 'のサイズ（%）' },
   x: { text: '幅', spoken: 'の幅（%）' },
@@ -36,7 +36,7 @@ const SCALE_LABELS: Record<ScaleAxis, { text: string; spoken: string }> = {
 
 type ButtonAction = 'up' | 'down' | 'remove';
 
-// 一覧の作り方を決める設定。direction は、チェックボックスの文（前の画像の「右に」か「下に」か）と、
+// 一覧の作り方を決める設定。direction は、チェックボックスのラベル（前の画像の「右に」か「下に」か）と、
 // 並べ替えのボタンの矢印（↑↓ か ←→ か）を決めるために使う。
 // arrangement が「自由に置く」のときは、チェックボックスを出さず（段を作らないため）、サイズの欄を「幅」「高さ」の2つにする
 type ListOptions = { direction: Direction; arrangement: Arrangement };
@@ -63,12 +63,12 @@ function imageItem(
   const showBesideToggle = index > 0 && options.arrangement === 'auto';
   const arrows = moveArrows(options);
   return el('li', { class: 'image-item', 'data-id': image.id }, [
-    // ファイル名を横に書くので、画像の説明（alt）は空にする（読み上げで同じ名前を2回読ませないため）
+    // ファイル名を横に書くので、画像の説明（alt）は空にする（スクリーンリーダーで同じ名前を2回読ませないため）
     el('img', { class: 'thumb', src: image.url, alt: '', decoding: 'async' }),
     el('div', { class: 'image-body' }, [
       el('span', { class: 'image-name', text: image.name, title: image.name }),
       el('div', { class: 'image-controls' }, [
-        // 作った時点では元の大きさだけを書く。結合後の大きさは、プレビューを描いたあとに showPlacedSizes で書き足す
+        // 作った時点では元のサイズだけを書く。結合後のサイズは、プレビューを描いたあとに showPlacedSizes で追記する
         el('span', { class: 'image-size', text: sizeText(image, null) }),
         el('div', { class: 'image-buttons' }, [
           el('button', {
@@ -109,7 +109,7 @@ function imageItem(
 
 // 並べ替えのボタン（1つ前へ・1つ後ろへ）の矢印。横に結合するときは、結合後の画像の中で動く向き（前は左、後ろは右）に
 // 合わせて ← → にする。縦に結合するときと、自由に置くとき（↑↓ で重なりの上下を入れ替える）は ↑ ↓。
-// 読み上げの名前（「a.png を1つ前へ」）は、向きによらず同じ
+// aria-label（「a.png を1つ前へ」）は、向きによらず同じ
 function moveArrows(options: ListOptions): { up: string; down: string } {
   if (options.arrangement === 'auto' && options.direction === 'horizontal') {
     return { up: '←', down: '→' };
@@ -122,7 +122,7 @@ function scaleFields(image: JoinImage, options: ListOptions, actions: ImageListA
   if (options.arrangement === 'auto') {
     return [scaleField(image, 'both', image.scale, actions)];
   }
-  // 位置のない画像（自由に置いているときに足したばかりの画像）は、プレビューを描くときに 100% で置くので、100 を出す
+  // 位置のない画像（自由に置いているときに追加したばかりの画像）は、プレビューを描くときに 100% で置くので、100 を出す
   const box = image.freeBox;
   return [
     scaleField(image, 'x', box?.scaleX ?? DEFAULT_SCALE, actions),
@@ -140,14 +140,14 @@ function scaleField(image: JoinImage, axis: ScaleAxis, value: number, actions: I
     step: 1,
     inputmode: 'numeric',
     value: String(value),
-    // 見える文はどの行も同じなので、読み上げではファイル名も読む
+    // 表示されるラベルはどの行も同じなので、aria-label にはファイル名も入れる
     'aria-label': `${image.name} ${label.spoken}`,
     'data-scale-id': image.id,
     'data-axis': axis,
   });
-  // 打つたびにプレビューを変える（一覧は作り直さないので、フォーカスは欄に残る）
+  // 入力するたびにプレビューを変える（一覧は作り直さないので、フォーカスは欄に残る）
   input.addEventListener('input', () => actions.setScale(image.id, axis, input.value));
-  // 入力が確定したら、整えた値（範囲外の数を直したものなど）を欄に書き戻す
+  // 入力が確定したら、正規化した値（範囲外の数値を直したものなど）を欄に書き戻す
   input.addEventListener('change', () => {
     input.value = String(normalizeScale(input.value));
     actions.setScale(image.id, axis, input.value);
@@ -162,16 +162,16 @@ function besideToggle(image: JoinImage, direction: Direction, actions: ImageList
   const checkbox = el('input', {
     type: 'checkbox',
     checked: image.besidePrevious,
-    // 見える文はどの行も同じなので、読み上げではファイル名も読む（「外す」ボタンと同じ）
+    // 表示されるラベルはどの行も同じなので、aria-label にはファイル名も入れる（「外す」ボタンと同じ）
     'aria-label': `${image.name} を${text}`,
   });
   checkbox.addEventListener('change', () => actions.setBesidePrevious(image.id, checkbox.checked));
   return el('label', { class: 'beside-toggle' }, [checkbox, text]);
 }
 
-// 各行の大きさの文を、結合後の画像の中で描く大きさに合わせる（プレビューを描くたびに app.ts が呼ぶ。
-// 一覧を作り直すと、打っているサイズの欄からフォーカスが消えるので、文だけを変える）。
-// placements は、プレビューに描いた配置（画像と同じ順番）。プレビューを描けていないときは null で、元の大きさだけを書く
+// 各行のサイズ表示を、結合後の画像の中で描くサイズに合わせる（プレビューを描くたびに app.ts が呼ぶ。
+// 一覧を作り直すと、入力中のサイズの欄からフォーカスが消えるので、テキストだけを変える）。
+// placements は、プレビューに描いた配置（画像と同じ順番）。プレビューを描けていないときは null で、元のサイズだけを書く
 export function showPlacedSizes(list: HTMLOListElement, images: JoinImage[], placements: Placement[] | null): void {
   images.forEach((image, index) => {
     const size = list.querySelector(`[data-id="${image.id}"] .image-size`);
@@ -181,7 +181,7 @@ export function showPlacedSizes(list: HTMLOListElement, images: JoinImage[], pla
   });
 }
 
-// 大きさの文。元の大きさと違う大きさで描くときは、矢印のあとに描く大きさも書き、縮むときは「（縮小）」を付ける
+// サイズ表示のテキスト。元のサイズと違うサイズで描くときは、矢印のあとに描くサイズも書き、縮むときは「（縮小）」を付ける
 // （「そろえる」で大きい画像が縮んだことに、色ではなく文字で気づけるように）。例: 800 × 400 → 400 × 200（縮小）
 function sizeText(image: JoinImage, placement: Placement | null): string {
   const original = `${formatNumber(image.width)} × ${formatNumber(image.height)}`;
@@ -201,7 +201,7 @@ export function updateScaleField(list: HTMLOListElement, id: number, axis: Scale
   }
 }
 
-// プレビューで選んでいる画像の行に印を付ける（一覧を作り直さずに、行のクラスだけを変える）
+// プレビューで選択中の画像の行をハイライトする（一覧を作り直さずに、行のクラスだけを変える）
 export function markSelected(list: HTMLOListElement, id: number | null): void {
   for (const item of list.querySelectorAll('.image-item')) {
     item.classList.toggle('is-selected', item.getAttribute('data-id') === String(id));
@@ -209,7 +209,7 @@ export function markSelected(list: HTMLOListElement, id: number | null): void {
 }
 
 // 並べ替えたあと、動かした画像のボタンにフォーカスを戻す（一覧を作り直すとフォーカスが消えるため。
-// キーボードで操作している人が、続けて動かせるようにする）。先頭や最後に着いて押せなくなったら、反対向きのボタンにする
+// キーボードで操作している人が、続けて動かせるようにする）。先頭や最後に達してボタンが無効になったら、反対向きのボタンにする
 export function focusMoveButton(list: HTMLOListElement, id: number, preferred: 'up' | 'down'): void {
   const item = list.querySelector(`[data-id="${id}"]`);
   if (!item) {

@@ -1,9 +1,9 @@
 // 画像を1枚に結合するときの、結合後のサイズと、それぞれの画像を置く位置・大きさを計算する
-// 画面（DOM）や Canvas を使わない計算だけのファイルなので、Node.js のテスト（test/layout.test.ts）でそのまま確かめられる
+// 画面（DOM）や Canvas を使わない計算だけのファイルなので、Node.js のテスト（test/layout.test.ts）でそのままテストできる
 //
-// 画像は「まとまり」に分けて並べる。縦に結合なら、まとまりは左から右へ並べた1つの段で、段を上から順に積む。
-// 横に結合なら、まとまりは上から下へ積んだ1つの列で、列を左から順に並べる。
-// 「前の画像の隣に並べる」（besidePrevious）を選んでいない画像は、1枚で1つのまとまりになる
+// 画像は「グループ」に分けて並べる。縦に結合なら、グループは左から右へ並べた1つの段で、段を上から順に積む。
+// 横に結合なら、グループは上から下へ積んだ1つの列で、列を左から順に並べる。
+// 「前の画像の隣に並べる」（besidePrevious）を選んでいない画像は、1枚で1つのグループになる
 
 // 縦に結合するか、横に結合するか
 export type Direction = 'vertical' | 'horizontal';
@@ -11,8 +11,8 @@ export type Direction = 'vertical' | 'horizontal';
 export type SizeMode = 'fit' | 'original';
 
 type Size = { width: number; height: number };
-// 配置を計算する画像。besidePrevious が true なら、前の画像と同じまとまり（縦に結合なら段、横に結合なら列）に並べる。
-// 省略したときと、先頭の画像は、新しいまとまりを始める。
+// 配置を計算する画像。besidePrevious が true なら、前の画像と同じグループ（縦に結合なら段、横に結合なら列）に並べる。
+// 省略したときと、先頭の画像は、新しいグループを始める。
 // scale は画像ごとの倍率（%）。自動で決まった大きさ（そろえる／元のまま）を 100 として、その画像だけに掛ける。省略したら 100
 type LayoutItem = Size & { besidePrevious?: boolean; scale?: number };
 // 1枚の画像を、結合後の画像のどこに（x, y）、どの大きさで（width, height）描くか
@@ -36,9 +36,9 @@ export const MIN_SCALE = 10;
 export const MAX_SCALE = 200;
 export const DEFAULT_SCALE = 100;
 
-// 倍率（%）を MIN_SCALE〜MAX_SCALE の整数にする。一覧の欄からは文字（"50"）で、ハンドルからは小数で来る
+// 倍率（%）を MIN_SCALE〜MAX_SCALE の整数にする。一覧の欄からは文字列（"50"）で、ハンドルからは小数で来る
 export function normalizeScale(value: string | number): number {
-  // 空欄（入力し直している途中など）は 100 にする（そのまま数にすると 0 になり、10% まで縮んでしまうため）
+  // 空欄（入力し直している途中など）は 100 にする（そのまま数値にすると 0 になり、10% まで縮んでしまうため）
   if (value === '') {
     return DEFAULT_SCALE;
   }
@@ -112,7 +112,7 @@ function lengthToResize(layout: Layout, mode: OutputSizeMode): number {
   return Math.max(layout.width, layout.height);
 }
 
-// 画像を、まとまりごとに分ける。先頭の画像と、besidePrevious でない画像が、新しいまとまりを始める
+// 画像を、グループごとに分ける。先頭の画像と、besidePrevious でない画像が、新しいグループを始める
 function splitIntoGroups(items: LayoutItem[]): LayoutItem[][] {
   const groups: LayoutItem[][] = [];
   items.forEach((item, index) => {
@@ -125,7 +125,7 @@ function splitIntoGroups(items: LayoutItem[]): LayoutItem[][] {
   return groups;
 }
 
-// まとまりごとの大きさに、画像ごとの倍率を掛ける（sizes と groups は、同じ並びの同じ数）
+// グループごとの大きさに、画像ごとの倍率を掛ける（sizes と groups は、同じ並びの同じ数）
 function applyScales(sizes: Size[][], groups: LayoutItem[][]): Size[][] {
   return sizes.map((group, g) => group.map((size, i) => applyScale(size, groups[g][i].scale)));
 }

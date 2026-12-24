@@ -1,4 +1,4 @@
-// 画面全体をまとめる。状態（選んだ画像と設定）を持ち、操作があったら状態を変えて、一覧とプレビューを描き直す
+// アプリ全体をまとめる。状態（選んだ画像と設定）を持ち、操作があったら状態を更新して、一覧とプレビューを再描画する
 import { initFilePicker } from './filePicker.ts';
 import { appendBox, boxesFromLayout, calculateFreeLayout, resizeFreeBox, type FreeBox } from './freeLayout.ts';
 import {
@@ -30,13 +30,13 @@ import { byId, formatNumber } from './util.ts';
 type App = {
   images: JoinImage[]; // 選んだ画像（並べた順）
   settings: Settings; // 結合方法の設定
-  layout: Layout | null; // 最後にプレビューに描いた配置（押した位置から、どの画像かを探すため）。描けていなければ null で、保存もできない
-  selectedId: number | null; // プレビューで選んでいる画像（枠とハンドルを出す）。選んでいなければ null
-  // 直前に外した画像（「元に戻す」で戻せるように、URL を手放さずに取っておく）。戻せるものがなければ null。
-  // 知らせの文・「元に戻す」ボタンと食い違わないように、showMessage でまとめて変える
+  layout: Layout | null; // 最後にプレビューに描いた配置（クリックした位置から、どの画像かを探すため）。描けていなければ null で、保存もできない
+  selectedId: number | null; // プレビューで選択中の画像（枠とハンドルを出す）。選んでいなければ null
+  // 直前に外した画像（「元に戻す」で戻せるように、URL を解放せずに保持する）。戻せるものがなければ null。
+  // メッセージ・「元に戻す」ボタンと食い違わないように、showMessage でまとめて変える
   removal: Removal | null;
   resizeFrom: number; // ハンドルのドラッグを始めたときの倍率（%。自動で並べるとき）
-  // 自由に置くとき、ドラッグ（動かす・大きさを変える）を始めたときの、選んでいる画像の位置と倍率（box）と、
+  // 自由に置くとき、ドラッグ（動かす・大きさを変える）を始めたときの、選択中の画像の位置と倍率（box）と、
   // そのときの outputRatio。自動で並べるときは null
   dragFrom: { box: FreeBox; outputRatio: number } | null;
   // ドラッグしているハンドル。右・下なら 1、左・上なら -1、辺の真ん中のハンドルでは動かない向きが 0
@@ -45,25 +45,25 @@ type App = {
   // 最後に描いたプレビューで、結合後のサイズに合わせて縮小・拡大した割合（結合後の画像の px ÷ 縮小・拡大する前の px）。
   // プレビューの上で動かした量を、画像の位置（縮小・拡大する前の px）に直すために使う
   outputRatio: number;
-  renderFrame: number; // 予約している描き直し（requestAnimationFrame の番号）。予約がなければ 0
+  renderFrame: number; // 予約中の再描画（requestAnimationFrame の ID）。予約がなければ 0
   dom: AppElements;
   editor: PreviewEditor;
 };
 
-// 外した画像を、「元に戻す」で戻せるように取っておいたもの（直前に外した1回分だけ）
+// 外した画像を、「元に戻す」で戻せるように保持しているもの（直前に外した1回分だけ）
 type Removal = {
   removed: Removed<JoinImage>[]; // 外した画像と、外す前の位置（位置の小さい順）
   selectedId: number | null; // 外した画像のうち、外す前にプレビューで選んでいた画像。選んでいなければ null
-  label: string; // 「元に戻す」ボタンの読み上げの名前。どの画像を戻すのか分かるようにする（「a.png を元に戻す」など）
+  label: string; // 「元に戻す」ボタンの aria-label。どの画像を戻すのか分かるようにする（「a.png を元に戻す」など）
 };
 
 // index.html の要素（findElements が返すものの型）
 type AppElements = ReturnType<typeof findElements>;
 
-// 大きすぎて作れないときに、どうすればよいかを添える文
+// 大きすぎて作れないときに、どうすればよいかを添える説明
 const TOO_LARGE_HINT = '「結合後のサイズ」で小さいサイズを指定するか、画像の数を減らしてみてください。';
 
-// 保存ボタンの文。ボタンを見るだけで、どの形式で保存されるか分かるように、選んでいる保存形式を書く
+// 保存ボタンのラベル。ボタンを見るだけで、どの形式で保存されるか分かるように、選択中の保存形式を書く
 const SAVE_LABELS: Record<OutputFormat, string> = {
   png: 'PNG で保存',
   jpeg: 'JPEG で保存',
@@ -82,7 +82,7 @@ export function initApp(): void {
     outputRatio: 1,
     renderFrame: 0,
     dom: findElements(),
-    // ここで渡す関数は、プレビューが押されたときに呼ばれる（そのときには app はできている）
+    // ここで渡す関数は、プレビューがクリックされたときに呼ばれる（そのときには app はできている）
     editor: initPreviewEditor({
       select: (x, y) => selectAt(app, x, y),
       deselect: () => selectImage(app, null),
@@ -123,7 +123,7 @@ function findElements() {
 // ---------- 画像の追加・並べ替え・外す・元に戻す ----------
 
 async function addFiles(app: App, files: File[]): Promise<void> {
-  // 足し始めたら、外した画像はもう戻せない（知らせを書き換えるので、「元に戻す」ボタンも消える）
+  // 追加を始めたら、外した画像はもう戻せない（メッセージを書き換えるので、「元に戻す」ボタンも消える）
   showMessage(app, `${files.length}件のファイルを読み込んでいます…`);
   // すべて同時に読み込む。allSettled は成功も失敗も全部待つので、1つが失敗しても、ほかは追加できる
   const results = await Promise.allSettled(files.map(loadImageFile));
@@ -172,15 +172,15 @@ function removeImage(app: App, id: number): void {
     app.selectedId = null;
   }
   update(app);
-  // 外した画像は、すぐには手放さずに取っておき、「元に戻す」ボタンを出す
-  // （描き直すと知らせが消えるので、描き直したあとに書く。足したときの知らせと同じ）
+  // 外した画像は、すぐには解放せずに保持し、「元に戻す」ボタンを出す
+  // （再描画するとメッセージが消えるので、再描画したあとに表示する。追加したときのメッセージと同じ）
   showMessage(app, `${image.name} を外しました。`, {
     removed: [{ item: image, index }],
     selectedId: wasSelected ? id : null,
     label: `${image.name} を元に戻す`,
   });
   // 外した行の次（なければ前）の「外す」ボタンへフォーカスを移す。画像がなくなったら、画像を選ぶ欄へ。
-  // 「元に戻す」ボタンには移さない（続けて外したい人のじゃまをしないように）
+  // 「元に戻す」ボタンには移さない（続けて外したい人の操作を妨げないように）
   if (!focusRemoveButton(app.dom.list, index)) {
     app.dom.fileInput.focus();
   }
@@ -199,7 +199,7 @@ function clearImages(app: App): void {
   app.dom.fileInput.focus();
 }
 
-// 「元に戻す」: 直前に外した画像を、外す前の位置に戻す。倍率・前の画像の右に並べるの印・自由に置くときの位置と大きさは、
+// 「元に戻す」: 直前に外した画像を、外す前の位置に戻す。倍率・「前の画像の右に並べる」のチェック・自由に置くときの位置とサイズは、
 // 画像のデータ（JoinImage）が持っているので、一緒に戻る（設定は外しても変わらないので、戻さない）。
 // 外す前に選んでいた画像なら選び直し、選んでいなかったなら、今の選択のままにする
 function undoRemoval(app: App): void {
@@ -207,23 +207,23 @@ function undoRemoval(app: App): void {
   if (!removal) {
     return;
   }
-  // 描き直す前に、取っておくのをやめる（描き直すと showMessage が、取っておいた画像の URL を手放すため。
-  // 戻した画像の URL は、手放すと一覧の小さな画像が出なくなる）
+  // 再描画する前に、保持をやめる（再描画すると showMessage が、保持している画像の URL を解放するため。
+  // 戻した画像の URL を解放すると、一覧のサムネイルが表示されなくなる）
   app.removal = null;
   app.images = putBack(app.images, removal.removed);
   if (removal.selectedId !== null) {
     app.selectedId = removal.selectedId;
   }
   update(app);
-  // 押した「元に戻す」ボタンは消えるので、フォーカスが行き場をなくさないように、戻した画像の「外す」ボタンへ移す
+  // 押した「元に戻す」ボタンは消えるので、フォーカスが失われないように、戻した画像の「外す」ボタンへ移す
   // （すべて外したのを戻したときは、先頭の画像。removed は位置の小さい順）
   focusRemoveButton(app.dom.list, removal.removed[0].index);
 }
 
-// 「1 画像を選ぶ」の知らせを書く。removal を渡すと、「元に戻す」ボタンも出して、外した画像を取っておく。
-// 前に取っておいた画像は、ここで URL を手放して戻せなくする（知らせが変わったら、前の「元に戻す」は出さないため。
-// 外した画像を戻したときは、undoRemoval が先に取っておくのをやめているので、戻した画像の URL は手放さない）。
-// 知らせの文・ボタン・取っておいた画像は、いつもこの関数でまとめて変えるので、食い違わない
+// 「1 画像を選ぶ」のメッセージを表示する。removal を渡すと、「元に戻す」ボタンも出して、外した画像を保持する。
+// 前に保持していた画像は、ここで URL を解放して戻せなくする（メッセージが変わったら、前の「元に戻す」は出さないため。
+// 外した画像を戻したときは、undoRemoval が先に保持をやめているので、戻した画像の URL は解放しない）。
+// メッセージ・ボタン・保持している画像は、いつもこの関数でまとめて変えるので、食い違わない
 function showMessage(app: App, text: string, removal: Removal | null = null): void {
   app.removal?.removed.forEach(({ item }) => releaseImage(item));
   app.removal = removal;
@@ -237,11 +237,11 @@ function showMessage(app: App, text: string, removal: Removal | null = null): vo
 // ---------- 設定 ----------
 
 function changeSettings(app: App, settings: Settings): void {
-  // フォームの input と change の両方から呼ばれるので、変わっていなければ描き直さない
+  // フォームの input と change の両方から呼ばれるので、変わっていなければ再描画しない
   if (isSameSettings(app.settings, settings)) {
     return;
   }
-  // 向きが変わると、一覧のチェックボックスの文（前の画像の「右に」か「下に」か）と、並べ替えのボタンの矢印（↑↓ か ←→ か）も変わる。
+  // 向きが変わると、一覧のチェックボックスのラベル（前の画像の「右に」か「下に」か）と、並べ替えのボタンの矢印（↑↓ か ←→ か）も変わる。
   // 配置が変わると、チェックボックスを出すかどうかと、サイズの欄（「サイズ」か、「幅」「高さ」か）と、矢印が変わる
   const directionChanged = settings.direction !== app.settings.direction;
   const arrangementChanged = settings.arrangement !== app.settings.arrangement;
@@ -307,13 +307,13 @@ function setScale(app: App, id: number, axis: ScaleAxis, value: string): void {
   } else if (image.freeBox) {
     image.freeBox = { ...image.freeBox, scaleY: scale };
   }
-  // 一覧は作り直さない（作り直すと、打っている欄からフォーカスが消える）
+  // 一覧は作り直さない（作り直すと、入力中の欄からフォーカスが消える）
   renderPreview(app);
 }
 
-// プレビューの (x, y) にある画像を選ぶ。画像のないところ（余白など）なら、選ぶのをやめる。
+// プレビューの (x, y) にある画像を選ぶ。画像のないところ（余白など）なら、選択を解除する。
 // 自由に置いて画像が重なっているときは、上に見えている画像（あとに描く、一覧の下のほうの画像）を選ぶので、後ろから探す。
-// その画像をもう選んでいたら true を返す（もう一度押しただけなら、previewEditor.ts が選ぶのをやめさせる）
+// その画像をもう選んでいたら true を返す（もう一度クリックしただけなら、previewEditor.ts が選択を解除する）
 function selectAt(app: App, x: number, y: number): boolean {
   const placements = app.layout?.placements ?? [];
   const index = placements.findLastIndex((p) => x >= p.x && x < p.x + p.width && y >= p.y && y < p.y + p.height);
@@ -340,7 +340,7 @@ function startResize(app: App, signX: number, signY: number): void {
   app.dragFrom = image?.freeBox ? { box: image.freeBox, outputRatio: app.outputRatio } : null;
 }
 
-// ハンドルのドラッグに合わせて、選んでいる画像の倍率を変える。
+// ハンドルのドラッグに合わせて、選択中の画像の倍率を変える。
 // 自由に置くときは、角なら幅と高さを、上下の辺なら高さだけを、左右の辺なら幅だけを変え、
 // ドラッグしている角や辺の反対側がその場に残るように、位置も変える
 function resizeSelected(app: App, ratio: number): void {
@@ -363,7 +363,7 @@ function resizeSelected(app: App, ratio: number): void {
 
 // ---------- 自由に置くときの、画像の位置（プレビューのドラッグと、矢印キー） ----------
 
-// 選んでいる画像を動かし始める。自由に置いていて、画像を選んでいれば true
+// 選択中の画像を動かし始める。自由に置いていて、画像を選んでいれば true
 function startMove(app: App): boolean {
   const box = selectedImage(app)?.freeBox;
   if (!box) {
@@ -373,7 +373,7 @@ function startMove(app: App): boolean {
   return true;
 }
 
-// ドラッグに合わせて、選んでいる画像を動かす。dx, dy は、動かし始めたところからの量（結合後の画像の上の px）
+// ドラッグに合わせて、選択中の画像を動かす。dx, dy は、動かし始めた位置からの移動量（結合後の画像上の px）
 function moveSelected(app: App, dx: number, dy: number): void {
   const image = selectedImage(app);
   if (!image || !app.dragFrom) {
@@ -385,7 +385,7 @@ function moveSelected(app: App, dx: number, dy: number): void {
   scheduleRenderPreview(app);
 }
 
-// 矢印キーで、選んでいる画像を少し動かす。dx, dy は結合後の画像の上の px
+// 矢印キーで、選択中の画像を少し動かす。dx, dy は結合後の画像上の px
 function nudgeSelected(app: App, dx: number, dy: number): void {
   const image = selectedImage(app);
   if (!image?.freeBox) {
@@ -396,7 +396,7 @@ function nudgeSelected(app: App, dx: number, dy: number): void {
   renderPreview(app);
 }
 
-// ドラッグ中は、指やマウスが動くたびにとても多く呼ばれるので、描き直しは画面の更新1回につき1回にまとめる
+// ドラッグ中は、指やマウスが動くたびにとても多く呼ばれるので、再描画は1フレームにつき1回にまとめる
 function scheduleRenderPreview(app: App): void {
   if (app.renderFrame !== 0) {
     return;
@@ -407,7 +407,7 @@ function scheduleRenderPreview(app: App): void {
   });
 }
 
-// 選んでいる画像に、枠とハンドルを出す（選んでいないときや、プレビューを描いていないときは消す）
+// 選択中の画像に、枠とハンドルを出す（選んでいないときや、プレビューを描いていないときは消す）
 function showSelection(app: App): void {
   const index = app.images.findIndex((image) => image.id === app.selectedId);
   if (!app.layout || index === -1) {
@@ -431,9 +431,9 @@ function scaleLabel(image: JoinImage): string {
   return `${box.scaleX}% × ${box.scaleY}%`;
 }
 
-// ---------- 描き直す ----------
+// ---------- 再描画 ----------
 
-// 状態が変わったら、一覧とプレビューを描き直す
+// 状態が変わったら、一覧とプレビューを再描画する
 function update(app: App): void {
   const { direction, arrangement } = app.settings;
   renderImageList(app.dom.list, app.images, { direction, arrangement }, {
@@ -450,12 +450,12 @@ function update(app: App): void {
 }
 
 function renderPreview(app: App): void {
-  // 画像や設定が変わって、結合する画像が変わった。前の操作の知らせ（「3枚を追加しました。」「a.png を外しました。」
-  // 「〇〇 を作りました。」など）は、今の状態と合わなくなるので消す（知らせを出す操作は、描き直したあとに知らせを書く）。
-  // 外した画像の「元に戻す」も、ここで使えなくして URL を手放す（並べ替えなどのあとに戻すと、外す前の位置の意味が変わるため）
+  // 画像や設定が変わって、結合する画像が変わった。前の操作のメッセージ（「3枚を追加しました。」「a.png を外しました。」
+  // 「〇〇 を作りました。」など）は、今の状態と合わなくなるので消す（メッセージを出す操作は、再描画したあとにメッセージを表示する）。
+  // 外した画像の「元に戻す」も、ここで使えなくして URL を解放する（並べ替えなどのあとに戻すと、外す前の位置の意味が変わるため）
   showMessage(app, '');
   app.dom.saveMessage.textContent = '';
-  // 保存ボタンの文を、選んでいる保存形式に合わせる（保存形式を変えたときも、ここを通る）
+  // 保存ボタンのラベルを、選択中の保存形式に合わせる（保存形式を変えたときも、ここを通る）
   app.dom.downloadButton.textContent = SAVE_LABELS[app.settings.format];
   if (app.images.length === 0) {
     showPreviewNote(app, '画像を選ぶと、ここにプレビューが表示されます。');
@@ -482,12 +482,12 @@ function renderPreview(app: App): void {
   app.dom.downloadButton.disabled = false;
   app.layout = layout;
   app.outputRatio = layout.width / base.width;
-  // 一覧の大きさの文も、いま描いた配置に合わせる（表示と、描いた絵の大きさが食い違わないように、同じ配置を使う）
+  // 一覧のサイズ表示も、いま描いた配置に合わせる（表示と、実際に描いたサイズが食い違わないように、同じ配置を使う）
   showPlacedSizes(app.dom.list, app.images, layout.placements);
   showSelection(app);
 }
 
-// 結合後のサイズの文に添える注意。縮小される画像があれば、その枚数を書く（「そろえる」などで画像が縮んだことに気づけるように）。
+// 結合後のサイズの表示に添える注意。縮小される画像があれば、その枚数を書く（「そろえる」などで画像が縮んだことに気づけるように）。
 // 縮小される画像がなければ空
 function shrinkNote(images: JoinImage[], layout: Layout): string {
   const count = layout.placements.filter((placement, index) => isShrunk(images[index], placement)).length;
@@ -503,7 +503,7 @@ function baseLayout(app: App): Layout {
 }
 
 // 自由に置くときの、画像ごとの位置と倍率（一覧の順）。
-// まだ位置のない画像（自由に置いているときに足した画像）は、ここで、それより前の画像のいちばん下に置く
+// まだ位置のない画像（自由に置いているときに追加した画像）は、ここで、それより前の画像のいちばん下に置く
 function freeBoxes(app: App): FreeBox[] {
   const boxes: FreeBox[] = [];
   for (const image of app.images) {
@@ -513,13 +513,13 @@ function freeBoxes(app: App): FreeBox[] {
   return boxes;
 }
 
-// プレビューの代わりに、説明の文を出す（画像がないときや、大きすぎて作れないとき）
+// プレビューの代わりに、説明文を出す（画像がないときや、大きすぎて作れないとき）
 function showPreviewNote(app: App, text: string): void {
   const { previewNote, previewFrame, canvas, outputSize, downloadButton } = app.dom;
   previewNote.textContent = text;
   previewNote.hidden = false;
   previewFrame.hidden = true;
-  // Canvas の大きさを 0 にして、絵に使っていたメモリを手放す
+  // Canvas のサイズを 0 にして、描画に使っていたメモリを解放する
   canvas.width = 0;
   canvas.height = 0;
   outputSize.textContent = '';
@@ -534,7 +534,7 @@ function showPreviewNote(app: App, text: string): void {
 
 async function download(app: App): Promise<void> {
   const { canvas, downloadButton, saveMessage } = app.dom;
-  // 大きな画像はファイルにするのに時間がかかるので、その間はボタンを押せなくする
+  // 大きな画像はファイルにするのに時間がかかるので、その間はボタンを無効にする
   downloadButton.disabled = true;
   downloadButton.textContent = '画像を作っています…';
   try {
@@ -546,7 +546,7 @@ async function download(app: App): Promise<void> {
     saveMessage.textContent = '画像ファイルを作れませんでした。画像の数を減らして、もう一度試してください。';
   } finally {
     downloadButton.textContent = SAVE_LABELS[app.settings.format];
-    // 保存している間にプレビューを描けなくなっていたら（画像をすべて外したときなど）、押せないままにする
+    // 保存している間にプレビューを描けなくなっていたら（画像をすべて外したときなど）、無効のままにする
     downloadButton.disabled = app.layout === null;
   }
 }

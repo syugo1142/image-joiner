@@ -1,4 +1,4 @@
-// 配置の計算（src/layout.ts）のテスト。npm test で動かす
+// 配置の計算（src/layout.ts）のテスト。npm test で実行する
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -428,7 +428,7 @@ test('倍率: 横に結合では、小さくした画像を上下の真ん中に
   });
 });
 
-test('倍率の欄: 10〜200 の整数にし、空欄や数でないものは 100 にする', () => {
+test('倍率の欄: 10〜200 の整数にし、空欄や数値でないものは 100 にする', () => {
   assert.equal(normalizeScale('50'), 50);
   assert.equal(normalizeScale(12.6), 13);
   assert.equal(normalizeScale(5), MIN_SCALE);

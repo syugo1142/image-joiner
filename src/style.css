@@ -8,13 +8,13 @@
   --text: #1a1a1a;
   --muted: #5c5c5c; /* 説明などの薄い文字 */
   --line: #d9d9d9; /* カードの枠・一覧の区切りの線 */
-  --control-border: #767676; /* 入力欄・ボタン・選択肢・画像を落とす枠 */
+  --control-border: #767676; /* 入力欄・ボタン・選択肢・ドロップ領域 */
   --accent: #0a58ca; /* 青。目立たせる色はこれだけ。保存ボタン・選んでいるもの・フォーカスの枠・見出しの番号などに使う */
   --accent-hover: #0847a3; /* 保存ボタンにマウスを載せたときの青 */
   --on-accent: #ffffff; /* 青の上に載せる文字 */
-  --hover-bg: #f2f5fa; /* ボタン・選択肢・画像を落とす枠にマウスを載せたときと、一覧の選んでいる行 */
-  --sunken: #f2f2f2; /* プレビューと一覧の小さな画像の下地（白い画像でも、どこまでが画像か分かるように） */
-  --disabled-bg: #e6e6e6; /* 押せないときの保存ボタン */
+  --hover-bg: #f2f5fa; /* ボタン・選択肢・ドロップ領域にマウスを載せたときと、一覧の選択中の行 */
+  --sunken: #f2f2f2; /* プレビューと一覧のサムネイルの背景（白い画像でも、どこまでが画像か分かるように） */
+  --disabled-bg: #e6e6e6; /* 無効なときの保存ボタン */
 }
 
 *,
@@ -48,7 +48,7 @@ body {
   outline-offset: 2px;
 }
 
-/* 見た目からは隠すが、キーボードの操作や読み上げでは使えるようにする */
+/* 見た目からは隠すが、キーボード操作やスクリーンリーダーでは使えるようにする */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -111,7 +111,7 @@ body {
 }
 
 /* ---------- カード ---------- */
-/* 3つのカードを、細い灰色の枠で囲む。角は丸めず、影も付けない（どの部品も同じ） */
+/* 3つのカードを、細い灰色の枠で囲む。角は丸めず、影も付けない（どの要素も同じ） */
 .card {
   padding: 20px;
   border: 1px solid var(--line);
@@ -167,7 +167,7 @@ button:disabled {
   background: var(--hover-bg);
 }
 
-/* 押せないボタンは薄くする（押せないボタンは、コントラスト比の決まりの対象外） */
+/* 無効なボタンは薄くする（無効なボタンは、コントラスト比の基準の対象外） */
 .small-button:disabled {
   opacity: 0.35;
 }
@@ -181,7 +181,7 @@ button:disabled {
   text-decoration: underline;
 }
 
-/* 保存ボタン。いちばん押してほしいボタンなので、青く塗る */
+/* 保存ボタン。メインのボタンなので、青く塗る */
 .primary-button {
   display: block;
   width: 100%;
@@ -215,7 +215,7 @@ button:disabled {
   cursor: pointer;
 }
 
-/* マウスを載せたときと、ファイルをドラッグしているときは、青い実線にして「ここに落とせる」と示す */
+/* マウスを載せたときと、ファイルをドラッグしているときは、青い実線にしてドロップできることを示す */
 .drop-zone:hover,
 .drop-zone.is-dragging {
   border-style: solid;
@@ -238,8 +238,8 @@ button:disabled {
   font-size: 0.875rem;
 }
 
-/* 知らせの行。知らせの文と「元に戻す」ボタン（画像を外した直後だけ出す）を横に並べ、
-   文が長いとき（長いファイル名など）や狭い画面では、ボタンを下に回す */
+/* メッセージの行。メッセージと「元に戻す」ボタン（画像を外した直後だけ出す）を横に並べ、
+   テキストが長いとき（長いファイル名など）や狭い画面では、ボタンを下に回す */
 .message-row {
   display: flex;
   flex-wrap: wrap;
@@ -248,7 +248,7 @@ button:disabled {
   margin: 12px 0 0;
 }
 
-/* 知らせがないときは場所を取らない（最初に開いたときのレイアウトを変えない） */
+/* メッセージがないときは場所を取らない（最初に開いたときのレイアウトを変えない） */
 .message-row:has(.message:empty) {
   margin: 0;
 }
@@ -260,7 +260,7 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-/* 今選んでいる画像の枚数。一覧の見出しの代わりに、一覧のすぐ上に置く */
+/* 選択中の画像の枚数。一覧の見出しの代わりに、一覧のすぐ上に置く */
 .image-count {
   margin: 12px 0 0;
   font-size: 0.875rem;
@@ -271,7 +271,7 @@ button:disabled {
   margin: 0;
 }
 
-/* 一覧。色の付いた箱を並べずに、線で区切る（箱の中に箱を作らない）。番号は CSS の counter で数える */
+/* 一覧。背景色の付いたボックスを並べずに、線で区切る（ボックスを入れ子にしない）。番号は CSS の counter で付ける */
 .image-list {
   margin: 12px 0 0;
   padding: 0;
@@ -324,7 +324,7 @@ button:disabled {
   white-space: nowrap;
 }
 
-/* 狭い画面では、大きさの下にボタンが回り込む */
+/* 狭い画面では、サイズ表示の下にボタンが回り込む */
 .image-controls {
   display: flex;
   flex-wrap: wrap;
@@ -333,7 +333,7 @@ button:disabled {
   gap: 4px 8px;
 }
 
-/* 大きさの文は、残りの幅いっぱいに広げ、長い文（「800 × 400 → 400 × 200（縮小）」など）はこの中で折り返す。
+/* サイズ表示は、残りの幅いっぱいに広げ、長いテキスト（「800 × 400 → 400 × 200（縮小）」など）はこの中で折り返す。
    12em（ボタンと並べて読める幅）も取れない狭い画面では、ボタンを下に回す（どの行もボタンの位置がそろうように） */
 .image-size {
   flex: 1 1 12em;
@@ -346,7 +346,7 @@ button:disabled {
   gap: 4px;
 }
 
-/* プレビューで選んでいる画像の行。左に青い線を引き、背景を少し青くする */
+/* プレビューで選択中の画像の行。左に青い線を引き、背景を少し青くする */
 .image-item.is-selected {
   background: var(--hover-bg);
   box-shadow: inset 3px 0 0 var(--accent);
@@ -378,7 +378,7 @@ button:disabled {
   font: inherit;
 }
 
-/* 「前の画像の右に並べる」のチェックボックス。文の部分を押しても切り替わる（label で囲んでいる） */
+/* 「前の画像の右に並べる」のチェックボックス。ラベルのテキストをクリックしても切り替わる（label で囲んでいる） */
 .beside-toggle {
   display: flex;
   align-items: center;
@@ -445,7 +445,7 @@ legend,
   accent-color: var(--accent);
 }
 
-/* 選んでいる選択肢は青く塗る（丸の印も残すので、色だけで伝えることにはならない） */
+/* 選択中の選択肢は青く塗る（ラジオボタンの丸も残すので、色だけで伝えることにはならない） */
 .choice:has(input:checked) {
   border-color: var(--accent);
   background: var(--accent);
@@ -457,7 +457,7 @@ legend,
   accent-color: var(--on-accent);
 }
 
-/* 結合後のサイズの px の欄とヒント。「指定しない」を選んでいるときは隠す（:has で、選んでいるラジオボタンを見る） */
+/* 結合後のサイズの px の欄とヒント。「指定しない」を選んでいるときは隠す（:has で、選択中のラジオボタンを判定する） */
 .resize-detail {
   margin-top: 12px;
 }
@@ -502,13 +502,13 @@ legend,
   color: var(--muted);
 }
 
-/* プレビューの下地は薄い灰色にして、白い画像でも、どこまでが仕上がりか分かるようにする */
+/* プレビューの下地は薄い灰色にして、白い画像でも、どこまでが結合後の画像か分かるようにする */
 .preview-frame {
   padding: 16px;
   background: var(--sunken);
 }
 
-/* Canvas と、選んだ画像の枠を重ねる台。枠は、この台を基準にした位置に置く */
+/* Canvas と選択枠を重ねるコンテナ。枠は、このコンテナを基準に配置する */
 .preview-stage {
   position: relative;
 }
@@ -519,11 +519,11 @@ legend,
   max-width: 100%;
   max-height: 60vh;
   margin: 0 auto;
-  /* 押すと画像を選べる */
+  /* クリックで画像を選択できる */
   cursor: pointer;
 }
 
-/* プレビューで選んでいる画像の枠。枠そのものは押せないようにして、押した位置が下の Canvas に届くようにする（ハンドルだけ押せる） */
+/* プレビューで選択中の画像の枠。枠そのものはクリックを受け取らないようにして、下の Canvas に届くようにする（ハンドルだけ押せる） */
 .selection {
   position: absolute;
   border: 2px solid var(--accent);
@@ -555,7 +555,7 @@ legend,
   touch-action: none;
 }
 
-/* 指で押しやすいように、見た目より広い範囲（まわり 10px）を押せるようにする */
+/* 指でタップしやすいように、見た目より広い範囲（まわり 10px）を当たり判定にする */
 .handle::before {
   content: "";
   position: absolute;
@@ -605,7 +605,7 @@ legend,
   display: none;
 }
 
-/* 枠が小さいときは、辺のハンドルを出さない（角のハンドルと、指で押せる範囲（まわり 10px）が重なって、押し間違えるため）。
+/* 枠が小さいときは、辺のハンドルを出さない（角のハンドルとタップできる範囲（まわり 10px）が重なって、押し間違えるため）。
    枠の大きさは画像ごとに変わるので、コンテナークエリで枠の幅・高さを見る（66px より小さいと重なるので、少し余裕を見て 70px 以下で隠す） */
 .selection {
   container-type: size;
@@ -634,7 +634,7 @@ legend,
   touch-action: none;
 }
 
-/* 配置で選んでいないほうだけで使う設定とヒントを隠す（:has で、選んでいるラジオボタンを見る。
+/* 配置で選んでいないほうだけで使う設定とヒントを隠す（:has で、選択中のラジオボタンを判定する。
    auto-only は「自動で並べる」のときだけ、free-only は「自由に置く」のときだけ出す） */
 .layout:has(input[name="arrangement"][value="free"]:checked) .auto-only,
 .layout:has(input[name="arrangement"][value="auto"]:checked) .free-only {

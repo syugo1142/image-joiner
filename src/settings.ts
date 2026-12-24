@@ -20,7 +20,7 @@ export type Settings = {
 // 画像の間の余白の上限（px）
 export const MAX_GAP = 500;
 
-// キーの名前は、ほかのツールと重ならないようにアプリの名前で始め、保存する形を変えたときのために版（v1）を付ける
+// キー名は、ほかのツールと重ならないようにアプリ名で始め、保存形式を変えたときのためにバージョン（v1）を付ける
 const STORAGE_KEY = 'image-joiner-settings-v1';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -40,12 +40,12 @@ const SIZE_MODES: readonly SizeMode[] = ['fit', 'original'];
 const OUTPUT_SIZE_MODES: readonly OutputSizeMode[] = ['auto', 'width', 'height', 'long'];
 const FORMATS: readonly OutputFormat[] = ['png', 'jpeg'];
 
-// 外から来た値（保存してあったデータや、フォームの入力）を、正しい設定に整える
-// 知らない値や壊れた値は、項目ごとに初期値にする
+// 外部から来た値（保存データや、フォームの入力）を、正しい設定に正規化する
+// 不明な値や壊れた値は、項目ごとに初期値にする
 export function normalizeSettings(raw: unknown): Settings {
   const value = isRecord(raw) ? raw : {};
   return {
-    // 保存データにない（配置を足す前に保存した）ときは、初期値の「自動で並べる」になる
+    // 保存データにない（配置を追加する前に保存した）ときは、初期値の「自動で並べる」になる
     arrangement: pickOne(value.arrangement, ARRANGEMENTS, DEFAULT_SETTINGS.arrangement),
     direction: pickOne(value.direction, DIRECTIONS, DEFAULT_SETTINGS.direction),
     sizeMode: pickOne(value.sizeMode, SIZE_MODES, DEFAULT_SETTINGS.sizeMode),
@@ -101,7 +101,7 @@ function pickOne<T extends string>(value: unknown, choices: readonly T[], fallba
   return found ?? fallback;
 }
 
-// 余白を 0〜MAX_GAP の整数にする。フォームからは文字（"12"）で、保存データからは数で来る
+// 余白を 0〜MAX_GAP の整数にする。フォームからは文字列（"12"）で、保存データからは数値で来る
 function toGap(value: unknown): number {
   const n = Number(value);
   if (!Number.isFinite(n)) {
@@ -112,7 +112,7 @@ function toGap(value: unknown): number {
 
 // 結合後のサイズ（px）を 1〜MAX_SIDE の整数にする
 function toOutputSize(value: unknown): number {
-  // 空欄（入力し直している途中など）や、保存データにない（この設定を足す前に保存した）ときは初期値にする
+  // 空欄（入力し直している途中など）や、保存データにない（この設定を追加する前に保存した）ときは初期値にする
   if (value === '' || value === undefined || value === null) {
     return DEFAULT_SETTINGS.outputSize;
   }
